@@ -208,7 +208,7 @@ function travel(id) {
 }
 function startGame() { // say hello first, then drop into the castle grounds
   if (mode !== 'title') return; mode = 'intro'; initAudio(); say('greet'); $('title').style.visibility = 'hidden'; $('say').classList.add('on'); if (!usingPad) lockMouse();
-  setTimeout(() => $('fade').style.opacity = 1, 1650); setTimeout(() => { $('say').classList.remove('on'); $('fade').style.opacity = 0; enterGame(); }, 2050);
+  setTimeout(() => $('fade').style.opacity = 1, 3100); setTimeout(() => { $('say').classList.remove('on'); $('fade').style.opacity = 0; enterGame(); }, 3500);
 }
 function enterGame() { mode = 'play'; $('title').style.display = 'none'; $('hud').style.display = 'block'; load('hub'); toast('Dario\'s Castle', 'Someone has to get those Sparks back'); }
 let pauseAt = 0;

@@ -1,6 +1,6 @@
 // Bot plays every required jump in each world. If you move a platform, update its route here.
 import { open, OUT } from './h.mjs'; const bad = []; const { b, pg } = await open();
-await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(900); await pg.screenshot({ path: OUT + 'intro.png' }); await pg.waitForTimeout(1800); await pg.screenshot({ path: OUT + 'hub.png' });
+await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(900); await pg.screenshot({ path: OUT + 'intro.png' }); await pg.waitForTimeout(3400); await pg.screenshot({ path: OUT + 'hub.png' });
 await pg.evaluate(() => {
   __g.manual(true);
   // Walk the route like a player: run at the target, jump at edges/walls. Reports any hop that fails.

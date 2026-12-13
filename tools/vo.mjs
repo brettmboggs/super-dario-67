@@ -33,9 +33,14 @@ if (cmd === 'record') {
   cli('run', '--in', SESSION, '--bounce', raw, '--start', '0', '--end', String(end));
   const peak = +(ff(['-i', raw, '-af', 'volumedetect', '-f', 'null', '-']).match(/max_volume: (-?[\d.]+)/)?.[1] ?? -99);
   if (peak < -45) { console.log('The session sounds empty. Did you record and then save (Ctrl+S)?'); process.exit(1); }
-  const log = ff(['-i', raw, '-af', `silencedetect=n=${peak - 26}dB:d=0.65`, '-f', 'null', '-']); // pauses under 0.65s stay inside a line
+  const log = ff(['-i', raw, '-af', `silencedetect=n=${peak - 26}dB:d=0.8`, '-f', 'null', '-']); // pauses under 0.8s stay inside a line
   const gaps = [...log.matchAll(/silence_start: (-?[\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)].map(m => [+m[1], +m[2]]); let at = 0; const talk = [];
   for (const [a, b] of [...gaps, [end, end]]) { if (a - at > .07) talk.push([at, a]); at = b; }
+  // Quiet word endings (the 'ps' in paperclips) fall below the cut level, so follow each take out to where the sound really stops.
+  ff(['-i', raw, '-ac', '1', '-ar', '24000', '-f', 's16le', tmp + '/all.pcm']); const buf = readFileSync(tmp + '/all.pcm'), pcm = new Int16Array(buf.buffer, buf.byteOffset, buf.length >> 1);
+  const level = t => { let e = 0, c = 0; for (let k = Math.max(0, t * 24000 | 0); k < (t + .02) * 24000 && k < pcm.length; k++, c++) e += pcm[k] ** 2; return 10 * Math.log10(Math.max(1, e / Math.max(1, c)) / 32768 ** 2); };
+  const follow = (t, dir) => { let edge = t; for (let k = 1; k <= 25; k++) { const q = t + dir * k * .02; if (Math.abs(q - edge) > .2) break; if (level(q) > peak - 48) edge = q; } return edge; };
+  for (const t of talk) { t[0] = follow(t[0], -1); t[1] = follow(t[1], 1); }
   let n = 0;
   lines.forEach((l, i) => {
     const s = LEAD + i * SLOT, takes = talk.filter(([a, b]) => (a + b) / 2 >= s - .3 && (a + b) / 2 < s + SLOT - .3); // a hair early is fine

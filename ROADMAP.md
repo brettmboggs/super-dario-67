@@ -15,11 +15,11 @@ None known. Suspicious.
 - [ ] World 4, once the painting finishes training (currently 6.7%)
 - [ ] Touch controls for phones
 - [ ] Volume and camera-speed settings
-- [ ] Record the 16 voice lines in `vo/lines.json` (the system is built and waiting)
 
 ## Will not do
 - Handrails
 
 ## Done
+- [x] 16 recorded voice lines
 - [x] Play in the browser with no download
 - [x] v1.0: castle, 3 worlds, 7 Sparks, one furious paperclip

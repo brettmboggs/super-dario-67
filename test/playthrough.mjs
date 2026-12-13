@@ -1,6 +1,6 @@
 // Whole-game check: moves, paintings, tokens, hazards, boss, ending, save.
 import { open, OUT } from './h.mjs'; const bad = []; const { b, pg } = await open();
-await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(2600);
+await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(4200);
 const want = {
   'door locked': v => v[2] === 'hub', 'painting hills': v => v === 'hills', 'painting foundry': v => v === 'foundry', 'painting clouds': v => v === 'clouds',
   'tokens hills': v => v.count >= 67 && !v.missed, 'tokens foundry': v => v.count >= 67 && !v.missed, 'tokens clouds': v => v.count >= 67 && !v.missed,

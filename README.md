@@ -94,6 +94,7 @@ Edit `src/`, never `super-dario-67.html`, which gets overwritten on every build.
 | `src/main.js` | Movement, camera, enemies, the paperclip's feelings |
 | `src/dario.js` | Dario, who is mostly spheres (70 of them are attempted hair) |
 | `src/audio.js` | Music and sound effects, all made of math |
+| `vo/` | Voice lines, performed by a real human with a real microphone |
 | `src/tex.js` | Textures, also math |
 | `src/index.html` | Title screen and on-screen text |
 
@@ -105,6 +106,6 @@ Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md), then raid the [roadmap](R
 
 ## The serious bit
 
-This is an unofficial fan-made parody. It is not affiliated with or endorsed by Dario Amodei, Anthropic or Nintendo, and nothing in it is a real quote. The models, levels, music and art are original. "It's me, Dario!" is a generic computer voice, not anyone's real one.
+This is an unofficial fan-made parody. It is not affiliated with or endorsed by Dario Amodei, Anthropic or Nintendo, and nothing in it is a real quote. The models, levels, music and art are original. The voice lines were recorded for this game by its author. They are not Dario Amodei's voice, real or generated.
 
 Code and original assets are [MIT licensed](LICENSE). That doesn't cover anyone's name or likeness. Built with [three.js](https://threejs.org) (MIT).

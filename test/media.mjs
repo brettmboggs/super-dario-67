@@ -8,7 +8,7 @@ await pg.setViewportSize({ width: 1280, height: 640 }); await pg.waitForTimeout(
 await pg.addStyleTag({ content: '#title .keys,#title .fine,#start{display:none!important}' });
 await pg.evaluate(() => document.querySelector('#say').classList.add('on')); await pg.waitForTimeout(600);
 await pg.screenshot({ path: M + 'hero.png' });
-await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(2700);
+await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(4200);
 await pg.setViewportSize({ width: 960, height: 540 });
 await pg.evaluate(() => {
   __g.manual(true); document.querySelector('#toast').classList.remove('on'); window.I = {}; let hold = 0;
