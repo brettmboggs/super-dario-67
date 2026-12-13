@@ -1,0 +1,17 @@
+name: Bug (not the purple kind)
+description: Something broke. The purple ones with googly eyes are supposed to be there.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, placeholder: Dario walked into a tree and achieved enlightenment. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What should have happened? }
+  - type: dropdown
+    id: where
+    attributes: { label: Where were you?, options: [The castle, Gradient Descent Hills, The GPU Foundry, Cloud Compute, Fighting the paperclip, A menu, Falling forever] }
+  - type: input
+    id: browser
+    attributes: { label: Browser and controls, placeholder: "Brave, PS5 controller" }

@@ -1,0 +1,15 @@
+name: Idea
+description: You had a vision. Write it down before it gets preempted.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What's the idea? }
+    validations: { required: true }
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Quick check
+      options:
+        - label: It's original, not copied from another game
+        - label: It is not a handrail

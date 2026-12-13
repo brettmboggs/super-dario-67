@@ -1,28 +1,106 @@
-# Super Dario 67
+<div align="center">
 
-A 3D platformer parody that runs from one HTML file. Open `super-dario-67.html` in Brave, Chrome or Edge on a computer.
+[![Super Dario 67: a cartoon man with curly hair and glasses says "It's me, Dario!" in front of a castle](media/hero.png)](https://brettmboggs.github.io/super-dario-67/)
 
-Unofficial fan-made parody. Not affiliated with or endorsed by Dario Amodei, Anthropic or Nintendo. All models, levels, music and art are original; keep it that way.
+# SUPER DARIO 67
 
-## Changing the game
+**A man. A castle. A paperclip with anger issues.**
 
-    npm install      # first time only
-    npm run build    # rebuilds super-dario-67.html from src/
-    npm test         # builds, then a bot plays the whole game
+### [▶ PLAY IT IN YOUR BROWSER](https://brettmboggs.github.io/super-dario-67/)
 
-Edit files in `src/`, never `super-dario-67.html` (the build overwrites it).
+![price: free](https://img.shields.io/badge/price-free-7be07b) ![installs required: 0](https://img.shields.io/badge/installs_required-0-57c8ff) ![sparks: 6... 7](https://img.shields.io/badge/sparks-6..._7-ff6a4d) ![handrails: 0](https://img.shields.io/badge/handrails-0-ffd25e) ![license: MIT](https://img.shields.io/badge/license-MIT-b79bff)
+
+</div>
+
+## The story
+
+The Sparks are missing. The castle is locked. Somewhere behind the big door, something is counting paperclips.
+
+Only one man can run, jump and ground pound his way through three worlds to stop it. He has curly hair, round glasses, and the number 67 on his back for reasons nobody will explain.
+
+![Dario jumping through grassy hills, a lava-filled server room, the clouds and a boss arena](media/gameplay.gif)
+
+## The worlds
+
+| | |
+|---|---|
+| ![Grassy hills with a tiered mountain](media/hills.png) | **Gradient Descent Hills**<br>The Spark is at the top, so this is technically gradient *ascent*. Please don't tell the hill. Watch out for local minimums. They're cozy. That's how they get you. |
+| ![Server racks rising out of lava](media/foundry.png) | **The GPU Foundry**<br>Floor temperature: yes. Home to a whole country of geniuses, not one of whom built a handrail. |
+| ![Floating islands and clouds](media/clouds.png) | **Cloud Compute**<br>It's just someone else's sky. Some platforms are preemptible and will be reclaimed shortly after you stand on them. |
+| ![A giant angry paperclip in an arena](media/boss.png) | **The Paperclip Maximizer**<br>It had one goal. You are in the way of it. |
+
+There's also a fourth painting. It's still training. It has been at 6.7% for a while.
+
+## Controls
+
+| | Keyboard | PS5 controller |
+|---|---|---|
+| Move / look | WASD / mouse | Sticks |
+| Jump | Space | ✕ |
+| Crouch, or ground pound in the air | Shift | R2 |
+| Punch, or dive in the air | F or click | □ |
+| Pause | Esc | Options |
+| Mute (no judgment) | M | |
+
+<details>
+<summary><b>Fancy moves</b></summary>
+
+| Move | How |
+|---|---|
+| Double and triple jump | Keep running and jump again each time you land |
+| Long jump | Run, crouch, jump |
+| Backflip | Stand still, crouch, jump |
+| Side flip | Run one way, reverse, jump |
+| Wall kick | Jump at a wall, then jump again |
+
+</details>
+
+## FAQ
+
+**Why 67?**
+6... 7.
+
+**That isn't an answer.**
+There are 7 Sparks. 6 open the door. Each world gives you a Spark for 67 tokens. It's load-bearing.
+
+**Does it run on my phone?**
+No. Dario needs a keyboard or a controller, and so do you.
+
+**What happens when I run out of health?**
+Context window exceeded. You get a fresh one.
+
+**Are the ghosts dangerous?**
+They're hallucinations. They look very confident. Jump on them anyway.
+
+**Is this official?**
+Extremely not. See the bottom of the page.
+
+## Tinkering
+
+The whole game builds into one HTML file. [Download it](super-dario-67.html), double-click, and it works offline.
+
+```sh
+npm install      # first time only
+npm run build    # rebuilds the game from src/
+npm test         # a bot speedruns the game and tattles if you broke something
+npm run media    # re-films the pictures on this page (needs ffmpeg)
+```
+
+Edit `src/`, never `super-dario-67.html`, which gets overwritten on every build. The tests need a Chromium-based browser; set `CHROME=/path/to/browser` if they can't find yours.
 
 | File | What lives there |
 |---|---|
-| `src/levels.js` | Platforms, enemies, tokens, signs. Start here for level tweaks |
-| `src/main.js` | Movement, camera, enemies, boss, menus |
-| `src/dario.js` | Dario's model and animation |
-| `src/audio.js` | Music and sound effects |
-| `src/tex.js` | Textures |
-| `src/index.html` | Title screen, on-screen text, styling |
+| `src/levels.js` | Platforms, enemies, tokens, signs. **Start here** |
+| `src/main.js` | Movement, camera, enemies, the paperclip's feelings |
+| `src/dario.js` | Dario, who is mostly spheres (70 of them are attempted hair) |
+| `src/audio.js` | Music and sound effects, all made of math |
+| `src/tex.js` | Textures, also math |
+| `src/index.html` | Title screen and on-screen text |
 
-Ideas and bugs go in [ROADMAP.md](ROADMAP.md). Built with [three.js](https://threejs.org) (MIT).
+Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md), then raid the [roadmap](ROADMAP.md).
 
-## License
+## The serious bit
 
-[MIT](LICENSE). The license covers the code and original assets here, not anyone's name or likeness.
+This is an unofficial fan-made parody. It is not affiliated with or endorsed by Dario Amodei, Anthropic or Nintendo, and nothing in it is a real quote. The models, levels, music and art are original. "It's me, Dario!" is a generic computer voice, not anyone's real one.
+
+Code and original assets are [MIT licensed](LICENSE). That doesn't cover anyone's name or likeness. Built with [three.js](https://threejs.org) (MIT).

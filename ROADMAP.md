@@ -1,20 +1,26 @@
 # Roadmap
 
-Add ideas under **Ideas**, problems under **Bugs**. Move finished ones to **Done**. Nothing here is decided until we pick it.
+Found a bug or have an idea? Add it here or open an issue. Nothing here is a promise. It's a wish list with checkboxes.
 
 ## Bugs
 
-## To check
-- [ ] Play with a real PS5 controller
-- [ ] How jumping, camera and difficulty feel to a person
+None known. Suspicious.
+
+## Needs a human to try it
+- [ ] A real PS5 controller
+- [ ] How the jumping, camera and difficulty feel
 - [ ] Firefox and Safari
 
 ## Ideas
-- [ ] World 4 behind the "still training" painting
+- [ ] World 4, once the painting finishes training (currently 6.7%)
 - [ ] Touch controls for phones
 - [ ] Volume and camera-speed settings
-- [ ] Better voice for "It's me, Dario!" (a generic or self-recorded one, not a clone)
+- [ ] A better generic voice for "It's me, Dario!"
 - [ ] More voice lines
 
+## Will not do
+- Handrails
+
 ## Done
-- [x] v1.0: castle, 3 worlds, 7 Sparks, boss, ending, saving
+- [x] Play in the browser with no download
+- [x] v1.0: castle, 3 worlds, 7 Sparks, one furious paperclip
