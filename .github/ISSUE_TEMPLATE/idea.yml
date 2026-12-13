@@ -1,10 +1,10 @@
-name: Idea
-description: You had a vision. Write it down before it gets preempted.
+name: "Idea"
+description: "You had a vision. Write it down before it gets preempted."
 labels: [enhancement]
 body:
   - type: textarea
     id: idea
-    attributes: { label: What's the idea? }
+    attributes: { label: "What's the idea?" }
     validations: { required: true }
   - type: checkboxes
     id: rules
