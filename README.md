@@ -97,6 +97,10 @@ Edit `src/`, never `super-dario-67.html`, which gets overwritten on every build.
 | `src/tex.js` | Textures, also math |
 | `src/index.html` | Title screen and on-screen text |
 
+### Let a robot do it
+
+`./local-ai.sh` points the Codex CLI at a model running on your own computer through LM Studio. Settings are explained at the top of the script. Agents get their instructions from [AGENTS.md](AGENTS.md). Yes, an AI works on the game about the AI guy. We noticed too.
+
 Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md), then raid the [roadmap](ROADMAP.md).
 
 ## The serious bit

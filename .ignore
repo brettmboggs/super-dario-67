@@ -1,0 +1,4 @@
+# Keeps search tools (ripgrep) out of generated files
+super-dario-67.html
+package-lock.json
+media

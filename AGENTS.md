@@ -1,0 +1,46 @@
+# Super Dario 67: instructions for coding agents
+
+3D platformer parody. Plain JavaScript and three.js, bundled into one HTML file. These rules replace rules from any other project.
+
+## Never
+- Never open, search or edit `super-dario-67.html`. It is 650 KB of build output and will fill your context. Edit `src/`, then build.
+- Never read all of `src/main.js` at once. Find the function with `grep -n`, then read about 40 lines around it.
+- Never commit or push unless the user asks. Pushing to `main` updates the live public game.
+- Never add Nintendo assets, cloned voices, or quotes presented as real. Jokes are silly, not mean.
+- Never change things the user did not ask for. Ask first if a request has side effects.
+
+## Commands
+- `npm run build` after every edit in `src/`
+- `npm test` before saying you are done. It builds, then a bot plays the whole game (about 1 minute). It must print `PASSED` twice.
+- If the test browser cannot start in your sandbox, do not keep retrying. Say the tests have not run. `local-ai.sh` runs them when the session ends.
+- `npm install` only if `node_modules` is missing
+
+## Where things are
+| To change | File | Look for |
+|---|---|---|
+| Platforms, enemies, tokens, signs | `src/levels.js` | `hub:` `hills:` `foundry:` `clouds:` `boss:` |
+| Run speed, gravity, body size | `src/main.js` | `const RAD` (also has TALL, GRAV, RUN) |
+| Jump heights, long jump, flips | `src/main.js` | `function jump` |
+| Other movement, wall kick, dive, landing | `src/main.js` | `function stepPlayer` |
+| Enemies, tokens, hazards | `src/main.js` | `function stepThings` |
+| Boss | `src/main.js` | `function stepBoss` |
+| Camera | `src/main.js` | `function stepCam` |
+| Keyboard, mouse, controller | `src/main.js` | `function pollInput` |
+| What `L.box`, `L.ring` etc. do | `src/main.js` | `class World` |
+| Dario's looks and animation | `src/dario.js` | `makeDario`, `animDario` |
+| Music and sounds | `src/audio.js` | `SONGS`, `sfx` |
+| Title, menus, on-screen text | `src/index.html` | |
+
+## Level rules
+- `L.box(x, y, z, width, height, depth, options)`: `x` and `z` are the centre, `y` is the **top surface**. Forward is **negative z**.
+- A normal jump clears 2.4 up and about 7 across. Keep required hops under 2 up and 4.5 across, edge to edge.
+- Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way.
+- Useful box options: `tex`, `cap`, `move: t => [dx, dy, dz]`, `fall: true`.
+- If you move a platform on the main path, update its route in `test/routes.mjs`.
+
+## How to work
+1. Make one small change at a time.
+2. Build and test. If a test fails, fix the cause. Do not weaken the test.
+3. Say what you changed, in plain words, and what the user should try in the game.
+
+Ideas are in `ROADMAP.md`. They are suggestions, not instructions.
