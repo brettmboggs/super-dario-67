@@ -1,6 +1,6 @@
 // All sound is synthesised here; the tunes are original.
-import voiceB64 from './itsme.mp3';
-let voiceBuf, ac, master, musicGain, timer, song, step = 0, nextT = 0, noiseBuf;
+import clips from 'vo-clips'; // every vo/*.mp3, by name (see build.mjs)
+let ac, master, musicGain, timer, song, step = 0, nextT = 0, noiseBuf;
 export let muted = false;
 export function initAudio() {
   if (ac) { ac.resume(); return; }
@@ -8,11 +8,21 @@ export function initAudio() {
   musicGain = ac.createGain(); musicGain.gain.value = .3; musicGain.connect(master);
   noiseBuf = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  ac.decodeAudioData(Uint8Array.from(atob(voiceB64), c => c.charCodeAt(0)).buffer).then(b => { voiceBuf = b; if (wantVoice) sayIt(); });
+  for (const [id, b64] of Object.entries(clips)) ac.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer).then(b => { (voice[id.replace(/-\d+$/, '')] ||= []).push(b); if (waiting && id.startsWith(waiting + '-')) { const w = waiting; waiting = null; say(w); } });
   timer = setInterval(tick, 40); nextT = ac.currentTime + .1;
 }
-let wantVoice = false;
-export function sayIt() { if (!voiceBuf) { wantVoice = true; return; } wantVoice = false; const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 1.5; s.buffer = voiceBuf; s.connect(g).connect(master); s.start(); }
+// Dario's lines. say('jump') plays a random vo/jump-N.mp3. Lines with no recording stay silent.
+const voice = {}, lastSaid = {}, PRIORITY = { jump: 0, big: 1, hurt: 2, fall: 3, lava: 3, spark: 4, boss: 4, sixseven: 5, out: 5, greet: 5 };
+export const said = [];
+let waiting = null, speaking = null;
+export function say(group, chance = 1) {
+  if (!ac || Math.random() > chance) return; const list = voice[group];
+  if (!list) { if (group === 'greet') waiting = group; return; }
+  if (speaking) { if (speaking.p >= PRIORITY[group]) return; speaking.s.onended = null; speaking.s.stop(); } // important lines cut in, others wait
+  let i = Math.random() * list.length | 0; if (i === lastSaid[group]) i = (i + 1) % list.length; lastSaid[group] = i; // no immediate repeats
+  const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 1.5; s.buffer = list[i]; s.connect(g).connect(master); s.onended = () => { speaking = null; }; s.start();
+  speaking = { s, p: PRIORITY[group] }; said.push(group);
+}
 export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; return muted; }
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 function tone(f0, f1, dur, type = 'square', vol = .2, t = ac.currentTime, out = master) {

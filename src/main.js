@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tex, mat, boxGeo, canvasTex } from './tex.js';
-import { initAudio, sfx, playSong, toggleMute, sayIt } from './audio.js';
+import { initAudio, sfx, playSong, toggleMute, say, said } from './audio.js';
 import { makeDario, animDario, lookAt } from './dario.js';
 import { LEVELS, WORLDS } from './levels.js';
 
@@ -207,7 +207,7 @@ function travel(id) {
   setTimeout(() => { load(id); $('fade').style.opacity = 0; transit = 0; toast(WORLDS[id]?.name || world.def.title, WORLDS[id] ? 'Find the summit Spark. Collect 67 tokens.' : id === 'boss' ? 'Dodge the slam. Pound it while it\'s dizzy.' : ''); }, 380);
 }
 function startGame() { // say hello first, then drop into the castle grounds
-  if (mode !== 'title') return; mode = 'intro'; initAudio(); sayIt(); $('title').style.visibility = 'hidden'; $('say').classList.add('on'); if (!usingPad) lockMouse();
+  if (mode !== 'title') return; mode = 'intro'; initAudio(); say('greet'); $('title').style.visibility = 'hidden'; $('say').classList.add('on'); if (!usingPad) lockMouse();
   setTimeout(() => $('fade').style.opacity = 1, 1650); setTimeout(() => { $('say').classList.remove('on'); $('fade').style.opacity = 0; enterGame(); }, 2050);
 }
 function enterGame() { mode = 'play'; $('title').style.display = 'none'; $('hud').style.display = 'block'; load('hub'); toast('Dario\'s Castle', 'Someone has to get those Sparks back'); }
@@ -222,14 +222,14 @@ let sure = 0; $('reset').onclick = () => { if (Date.now() - sure < 4000) { save 
 $('again').onclick = () => { $('win').style.display = 'none'; mode = 'play'; travel('hub'); if (!usingPad) lockMouse(); };
 function getSpark(id, name) {
   const k = world.id + ':' + id, fresh = !save.sparks[k]; save.sparks[k] = 1; persist(); player.celebrate = 3; player.vel.x = player.vel.z = 0; player.hp = 6; sfx.spark(); hud();
-  if (id === 'tokens') { toast('6... 7!', name + (fresh ? ' ✹ Spark get!' : '')); sfx.sixseven(); } else toast('Spark get!', name);
+  if (id === 'tokens') { toast('6... 7!', name + (fresh ? ' ✹ Spark get!' : '')); sfx.sixseven(); say('sixseven'); } else { toast('Spark get!', name); say('spark'); }
   if (fresh && sparkCount() === 6) setTimeout(() => world.id !== 'boss' && toast('6 Sparks!', 'The big door in the castle is open'), 3200);
 }
 function hurt(n, fromX, fromZ, up = 8) {
-  if (player.inv > 0 || player.celebrate > 0 || transit) return; player.hp -= n; player.inv = 1.6; sfx.hurt(); const dx = player.pos.x - fromX, dz = player.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  if (player.inv > 0 || player.celebrate > 0 || transit) return; player.hp -= n; player.inv = 1.6; sfx.hurt(); say('hurt'); const dx = player.pos.x - fromX, dz = player.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   player.vel.set(dx / d * 8, up, dz / d * 8); player.stun = .3; player.mode = 'air'; player.grounded = false; hud(); if (player.hp <= 0) die();
 }
-function die() { if (transit) return; transit = 1; sfx.fall(); toast('Context window exceeded', 'Starting a fresh one', 1.8); $('fade').style.opacity = 1; setTimeout(() => { transit = 0; if (world.id === 'boss') load('boss'); else { player.hp = 6; player.pos.set(...world.def.spawn); player.vel.set(0, 0, 0); player.safe.copy(player.pos); cam.yaw = world.def.yaw; player.yaw = Math.PI; player.inv = 1; hud(); } $('fade').style.opacity = 0; }, 900); }
+function die() { if (transit) return; transit = 1; sfx.fall(); say('out'); toast('Context window exceeded', 'Starting a fresh one', 1.8); $('fade').style.opacity = 1; setTimeout(() => { transit = 0; if (world.id === 'boss') load('boss'); else { player.hp = 6; player.pos.set(...world.def.spawn); player.vel.set(0, 0, 0); player.safe.copy(player.pos); cam.yaw = world.def.yaw; player.yaw = Math.PI; player.inv = 1; hud(); } $('fade').style.opacity = 0; }, 900); }
 
 // ---------- simulation ----------
 function stepSolids(dt) {
@@ -243,9 +243,9 @@ function stepSolids(dt) {
 function jump() {
   const p = player, sp = Math.hypot(p.vel.x, p.vel.z); p.buffer = 9; p.coyote = 9;
   if (p.crouch && sp > 4) { p.mode = 'long'; p.vel.y = 10.5; const f = 16.5; p.vel.x = Math.sin(p.yaw) * f; p.vel.z = Math.cos(p.yaw) * f; sfx.long(); p.chain = 0; }
-  else if (p.crouch) { p.mode = 'flip'; p.vel.y = 17.5; p.vel.x = -Math.sin(p.yaw) * 3; p.vel.z = -Math.cos(p.yaw) * 3; sfx.jump3(); p.chain = 0; }
-  else if (p.turn) { p.mode = 'flip'; p.vel.y = 16.5; const a = Math.atan2(p.turn[0], p.turn[1]); p.yaw = a; p.vel.x = Math.sin(a) * 6; p.vel.z = Math.cos(a) * 6; sfx.jump3(); p.chain = 0; }
-  else { p.chain = p.chainT < .22 && sp > 3 ? (p.chain % 3) + 1 : 1; p.vel.y = [12.5, 14.5, 18][p.chain - 1]; p.mode = p.chain === 3 ? 'triple' : 'jump'; sfx[['jump', 'jump2', 'jump3'][p.chain - 1]](); }
+  else if (p.crouch) { p.mode = 'flip'; p.vel.y = 17.5; p.vel.x = -Math.sin(p.yaw) * 3; p.vel.z = -Math.cos(p.yaw) * 3; sfx.jump3(); say('big'); p.chain = 0; }
+  else if (p.turn) { p.mode = 'flip'; p.vel.y = 16.5; const a = Math.atan2(p.turn[0], p.turn[1]); p.yaw = a; p.vel.x = Math.sin(a) * 6; p.vel.z = Math.cos(a) * 6; sfx.jump3(); say('big'); p.chain = 0; }
+  else { p.chain = p.chainT < .22 && sp > 3 ? (p.chain % 3) + 1 : 1; p.vel.y = [12.5, 14.5, 18][p.chain - 1]; p.mode = p.chain === 3 ? 'triple' : 'jump'; sfx[['jump', 'jump2', 'jump3'][p.chain - 1]](); if (p.chain === 3) say('big'); else say('jump', .6); }
   if (p.ground) p.vel.y += Math.max(0, p.ground.dy / lastDt) * .5; p.grounded = false; p.ground = null; p.airT = 0; p.squash = 1.2; p.crouch = false;
 }
 let lastDt = 1 / 120;
@@ -270,7 +270,7 @@ function stepPlayer(dt) {
   if (p.grounded) p.runPhase += Math.hypot(v.x, v.z) * dt * 1.55;
   p.punchT -= dt; if (free && input.punchP && p.punchT < 0 && p.mode !== 'pound') { if (p.grounded) { p.punchT = .28; sfx.punch(); v.x += Math.sin(p.yaw) * 3; v.z += Math.cos(p.yaw) * 3; } else if (p.mode !== 'dive') { p.mode = 'dive'; if (wm > .1) p.yaw = Math.atan2(wx, wz); v.x = Math.sin(p.yaw) * 14; v.z = Math.cos(p.yaw) * 14; v.y = Math.max(v.y, 3.5); sfx.dive(); } } input.punchP = false;
   // jumping
-  if (p.buffer < .13) { if (p.grounded || p.coyote < .1) jump(); else if (p.wallT < .14 && p.mode !== 'pound') { v.x = p.wallN.x * 9.5; v.z = p.wallN.z * 9.5; v.y = 14; p.yaw = Math.atan2(v.x, v.z); p.mode = 'jump'; p.airT = 0; p.buffer = 9; p.wallT = 9; p.stun = .16; sfx.wall(); world.burst(p.pos, 0xffffff, 5, 3); } }
+  if (p.buffer < .13) { if (p.grounded || p.coyote < .1) jump(); else if (p.wallT < .14 && p.mode !== 'pound') { v.x = p.wallN.x * 9.5; v.z = p.wallN.z * 9.5; v.y = 14; p.yaw = Math.atan2(v.x, v.z); p.mode = 'jump'; p.airT = 0; p.buffer = 9; p.wallT = 9; p.stun = .16; sfx.wall(); say('jump'); world.burst(p.pos, 0xffffff, 5, 3); } }
   // move + walls
   const oldY = p.pos.y; p.pos.x += v.x * dt; p.pos.z += v.z * dt;
   if (world.def.bound) { const r = Math.hypot(p.pos.x, p.pos.z), b = world.def.bound; if (r > b) { p.pos.x *= b / r; p.pos.z *= b / r; } }
@@ -291,9 +291,9 @@ function stepPlayer(dt) {
     if (!f.s || (!f.s.o.move && !f.s.o.fall && Math.abs(p.pos.x - f.s.x) < f.s.w / 2 - .7 && Math.abs(p.pos.z - f.s.z) < f.s.d / 2 - .7)) p.safe.copy(p.pos);
   } else if (was) { p.grounded = false; p.ground = null; p.coyote = p.mode === 'ground' ? 0 : 9; p.mode = 'air'; p.airT = 0; p.crouch = false; }
   if (world.lavaY !== undefined && p.pos.y < world.lavaY + .1 && !transit) { p.pos.y = world.lavaY + .1; if (p.inv <= 0) { const sx = p.safe.x - p.pos.x, sz = p.safe.z - p.pos.z; hurt(1, p.pos.x, p.pos.z); world.burst(p.pos, 0xff7a2a, 16, 8); if (p.hp > 0) lavaHop(); } else { v.y = 17; } }
-  if (p.pos.y < world.def.killY && !transit) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); respawnSafe(); } }
+  if (p.pos.y < world.def.killY && !transit) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); say('fall'); respawnSafe(); } }
 }
-function lavaHop() { respawnSafe(); }
+function lavaHop() { say('lava'); respawnSafe(); }
 function respawnSafe() { const p = player; $('fade').style.transition = 'none'; $('fade').style.opacity = 1; requestAnimationFrame(() => { $('fade').style.transition = ''; $('fade').style.opacity = 0; }); p.pos.copy(p.safe); p.pos.y += .3; p.vel.set(0, 0, 0); p.inv = 1.4; p.mode = 'air'; p.stun = .25; p.grounded = false; p.ground = null; }
 let shake = 0;
 function stompable(dx, dy, dz, r, h) { return Math.hypot(dx, dz) < r + RAD && player.vel.y < 0 && dy > h * .35 && dy < h + .3 && !player.grounded; }
@@ -325,12 +325,12 @@ function stepBoss(dt) {
   const hop = (vy, sp) => { b.vy = vy; const tt = 2 * vy / 30, k = Math.min(d / tt, sp); b.vx = dx / (d || 1) * k; b.vz = dz / (d || 1) * k; b.st = 'hop'; b.t = 0; };
   if (b.st === 'wait') { sy = 1 + Math.sin(b.t * 12) * .05; if (b.t > (b.hops ? .45 - ph * .1 : 1.1)) { b.hops++; b.big = b.hops > 2; hop(b.big ? 22 : 12, b.big ? 14 : 7 + ph * 2); if (b.big) sfx.poundStart(); } }
   else if (b.st === 'hop') { b.vy -= 30 * dt; g.y += b.vy * dt; g.x = clamp(g.x + b.vx * dt, -18, 18); g.z = clamp(g.z + b.vz * dt, -18, 18); sy = 1.1; if (g.y <= 0) { g.y = 0; b.t = 0; if (b.big) { b.hops = 0; b.st = 'dizzy'; b.rr = 1; sfx.slam(); shake = .5; world.burst(g, 0xffd25e, 24, 9); if (ph > 0) for (let i = 0; i < ph; i++) if (world.mobs.length < 4) world.mob('clip', g.x + (i ? 4 : -4), 0, g.z, 14); } else { b.st = 'wait'; sfx.stomp(); shake = .12; } } }
-  else if (b.st === 'dizzy') { sy = .3; b.c.rotation.z = Math.sin(b.t * 6) * .12; if (b.t > 3.6 - ph * .5) { b.st = 'wait'; b.t = 0; b.c.rotation.z = 0; } else if (b.t > .25 && d < 2.6 && c.y > 1.2 && c.y < 3 && p.vel.y < 0) { b.hp--; b.t = 0; b.c.rotation.z = 0; sfx.bosshit(); p.vel.set(dx / (d || 1) * 8, 15, dz / (d || 1) * 8); p.mode = 'jump'; p.airT = 0; p.inv = Math.max(p.inv, .8); shake = .4; world.burst(V(g.x, 2, g.z), 0xff6a4d, 26, 9); hud(); if (b.hp <= 0) { b.st = 'dead'; b.rr = -1; world.mobs.forEach(m => m.dead = .35); toast('Maximized.', 'It made exactly 67 paperclips'); } else { b.st = 'wait'; toast(['', 'One more!', 'Again!'][b.hp], '', 1.2); } } }
+  else if (b.st === 'dizzy') { sy = .3; b.c.rotation.z = Math.sin(b.t * 6) * .12; if (b.t > 3.6 - ph * .5) { b.st = 'wait'; b.t = 0; b.c.rotation.z = 0; } else if (b.t > .25 && d < 2.6 && c.y > 1.2 && c.y < 3 && p.vel.y < 0) { b.hp--; b.t = 0; b.c.rotation.z = 0; sfx.bosshit(); p.vel.set(dx / (d || 1) * 8, 15, dz / (d || 1) * 8); p.mode = 'jump'; p.airT = 0; p.inv = Math.max(p.inv, .8); shake = .4; world.burst(V(g.x, 2, g.z), 0xff6a4d, 26, 9); hud(); if (b.hp <= 0) { b.st = 'dead'; b.rr = -1; world.mobs.forEach(m => m.dead = .35); toast('Maximized.', 'It made exactly 67 paperclips'); say('boss'); } else { b.st = 'wait'; toast(['', 'One more!', 'Again!'][b.hp], '', 1.2); } } }
   else if (b.st === 'dead') { b.g.scale.setScalar(Math.max(.01, 1 - b.t * .6)); b.g.rotation.y += dt * 14; if (b.t > 1.7 && !b.done) { b.done = 1; b.g.visible = false; world.spark(0, 1.8, 0); world.sparks.at(-1).got = false; world.burst(V(0, 2, 0), 0xffd25e, 30, 9); } }
   if (b.st !== 'dead') { const s = b.c.scale.y += (sy - b.c.scale.y) * (1 - Math.exp(-12 * dt)); b.c.position.y = 3.4 * s; if (b.st !== 'dizzy' && d < 1.9 && c.y < g.y + 6 && c.y + TALL > g.y) hurt(1, g.x, g.z); }
   if (b.rr > 0) { b.rr += (13 + ph * 2) * dt; b.ring.visible = true; b.ring.position.set(b.rx ??= g.x, .25, b.rz ??= g.z); b.ring.scale.set(b.rr, b.rr, 1); if (Math.abs(Math.hypot(c.x - b.rx, c.z - b.rz) - b.rr) < .5 && c.y < .6) hurt(1, b.rx, b.rz); if (b.rr > 34) b.rr = -1; } if (b.rr <= 0) { b.ring.visible = false; b.rx = b.rz = undefined; }
 }
-function win() { save.sparks['boss:top'] = 1; persist(); player.celebrate = 5; sfx.spark(); sfx.sixseven(); hud(); toast('6... 7!', 'All 7 Sparks!', 4); const w = world; setTimeout(() => { if (world !== w) return; mode = 'win'; document.exitPointerLock?.(); $('wtext').innerHTML = `The paperclips are safe. The castle is bright again.<br>Sparks: ${sparkCount()} of 7.<br><br>Thank you for playing <b>Super Dario 67</b>!<br>Your alignment is in another castle. Just kidding. It was in this one.`; $('win').style.display = 'flex'; }, 4600); }
+function win() { save.sparks['boss:top'] = 1; persist(); player.celebrate = 5; sfx.spark(); sfx.sixseven(); say('sixseven'); hud(); toast('6... 7!', 'All 7 Sparks!', 4); const w = world; setTimeout(() => { if (world !== w) return; mode = 'win'; document.exitPointerLock?.(); $('wtext').innerHTML = `The paperclips are safe. The castle is bright again.<br>Sparks: ${sparkCount()} of 7.<br><br>Thank you for playing <b>Super Dario 67</b>!<br>Your alignment is in another castle. Just kidding. It was in this one.`; $('win').style.display = 'flex'; }, 4600); }
 
 // ---------- camera ----------
 function stepCam(dt) {
@@ -363,4 +363,4 @@ const colors = ['#ff6a4d', '#ffd25e', '#57c8ff', '#7be07b', '#ff9ad1', '#b79bff'
 const word = s => [...s].map(c => c === ' ' ? '&nbsp;' : `<span style="color:${colors[ci++ % 6]};transform:rotate(${(ci % 3 - 1) * 4}deg)">${c}</span>`).join(''); $('l1').innerHTML = word('SUPER'); $('l2').innerHTML = word('DARIO 67');
 load('hub'); requestAnimationFrame(frame);
 // Test hook: lets an automated check drive the real simulation.
-window.__g = { player, input, cam, get world() { return world; }, get mode() { return mode; }, get save() { return save; }, load, startGame, manual(v) { manual = v; }, tick(dt) { frameScale = dt * 60; pollInput(); if (mode === 'play') update(dt); }, render() { renderer.render(world.scene, camera); } };
+window.__g = { said, player, input, cam, get world() { return world; }, get mode() { return mode; }, get save() { return save; }, load, startGame, manual(v) { manual = v; }, tick(dt) { frameScale = dt * 60; pollInput(); if (mode === 'play') update(dt); }, render() { renderer.render(world.scene, camera); } };

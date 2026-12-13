@@ -15,8 +15,7 @@ None known. Suspicious.
 - [ ] World 4, once the painting finishes training (currently 6.7%)
 - [ ] Touch controls for phones
 - [ ] Volume and camera-speed settings
-- [ ] A better generic voice for "It's me, Dario!"
-- [ ] More voice lines
+- [ ] Record the 16 voice lines in `vo/lines.json` (the system is built and waiting)
 
 ## Will not do
 - Handrails

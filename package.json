@@ -7,7 +7,9 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs && node test/routes.mjs && node test/playthrough.mjs",
-    "media": "node test/media.mjs"
+    "media": "node test/media.mjs",
+    "record": "node tools/vo.mjs record",
+    "vo": "node tools/vo.mjs cut"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

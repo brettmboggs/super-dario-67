@@ -1,0 +1,21 @@
+{
+  "slotSeconds": 8, "leadIn": 4,
+  "lines": [
+    { "id": "greet-1", "say": "It's me, Dario!", "when": "Title screen" },
+    { "id": "jump-1", "say": "Hup!", "when": "Jump" },
+    { "id": "jump-2", "say": "Hoh!", "when": "Jump" },
+    { "id": "jump-3", "say": "Yip!", "when": "Jump" },
+    { "id": "big-1", "say": "Wheeeee!", "when": "Triple jump or flip" },
+    { "id": "big-2", "say": "Look at me gooo!", "when": "Triple jump or flip" },
+    { "id": "hurt-1", "say": "Ow!", "when": "Getting hurt" },
+    { "id": "hurt-2", "say": "Hey!", "when": "Getting hurt" },
+    { "id": "hurt-3", "say": "Oof!", "when": "Getting hurt" },
+    { "id": "lava-1", "say": "Hot hot hot!", "when": "Touching lava" },
+    { "id": "fall-1", "say": "Aaaaaah!", "when": "Falling off" },
+    { "id": "spark-1", "say": "Got one!", "when": "Getting a Spark" },
+    { "id": "spark-2", "say": "Shiny!", "when": "Getting a Spark" },
+    { "id": "sixseven-1", "say": "Six... SEVEN!", "when": "67 tokens" },
+    { "id": "out-1", "say": "Context window... exceeded...", "when": "Out of health" },
+    { "id": "boss-1", "say": "No more paperclips!", "when": "Beating the boss" }
+  ]
+}

@@ -29,6 +29,7 @@
 | What `L.box`, `L.ring` etc. do | `src/main.js` | `class World` |
 | Dario's looks and animation | `src/dario.js` | `makeDario`, `animDario` |
 | Music and sounds | `src/audio.js` | `SONGS`, `sfx` |
+| Voice lines: what plays when | `src/main.js` | `say('` (groups and priorities are in `src/audio.js`) |
 | Title, menus, on-screen text | `src/index.html` | |
 
 ## Level rules
@@ -37,6 +38,12 @@
 - Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way.
 - Useful box options: `tex`, `cap`, `move: t => [dx, dy, dz]`, `fall: true`.
 - If you move a platform on the main path, update its route in `test/routes.mjs`.
+
+## Voice lines
+- Clips are `vo/<group>-<number>.mp3`. `say('hurt')` plays a random `hurt-N`. Groups with no clips stay silent.
+- `vo/lines.json` is the recording script. Set `"take": 2` on a line to use take 2; otherwise the last take is used.
+- `npm run record` opens the SoundCraft session. `npm run vo` cuts the saved recording into clips and builds. You cannot hear audio, so ask the user how it sounds.
+- Do not reorder lines in `lines.json` after recording. Their order sets where each line sits in the recording.
 
 ## How to work
 1. Make one small change at a time.
