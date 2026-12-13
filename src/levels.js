@@ -47,8 +47,10 @@ export const LEVELS = {
       L.bounce(-20, 4, null, 31); L.ringAt(-20, 13, 4, 2.6, 8);
       for (const [x, z] of [[-34, 22], [36, 18], [30, -32], [-32, -30], [12, 32], [-10, 34], [0, -40]]) L.bug(x, z, 6);
       L.bug(12, -10, 2); L.bug(-8, -8, 1.5);
+      L.sam(-20, 20, 7); L.sam(24, 24, 7); L.sam(16, -27, 7);
       for (const [x, z] of [[-22, 38], [22, 42], [44, 2], [-46, 4], [18, -44], [-16, -46], [46, -22], [-48, -18], [40, 34], [-40, 38], [-26, -12], [26, 4]]) L.tree(x, z);
       L.sign(4, 41, 'RACE TO THE TOP!  A Spark is waiting on the summit. Technically this is gradient ASCENT. Don\'t tell the hill.');
+      L.sign(-7, 29, 'HYPE ZONE.  If his head starts inflating, step aside. Bop him once he runs out of breath.');
       L.sign(-34, 28, 'You are in a LOCAL MINIMUM. Cozy, right? That\'s how it gets you.');
       L.sign(-16, 8, 'LEARNING RATE: TOO HIGH.  Step on pad for details.');
       L.portal(0, 52);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { tex, mat, boxGeo, canvasTex } from './tex.js';
 import { initAudio, sfx, playSong, toggleMute, say, said } from './audio.js';
 import { makeDario, animDario, lookAt } from './dario.js';
+import { makeSam, animSam } from './sam.js';
 import { LEVELS, WORLDS } from './levels.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -142,13 +143,15 @@ class World {
     this.spinners.push({ g, x, y: y + .55, z, len, sp, a: 0 });
   }
   mob(type, x, y, z, r) {
-    const g = new THREE.Group(), w = lam(0xffffff), k = lam(0x17131f);
-    if (type === 'bug') { const c = lam(0x8d4fd0); ball(g, c, 0, .5, 0, .6, .5, .7); ball(g, lam(0xb987ee), 0, .42, 0, .64, .25, .74); for (const s of [-1, 1]) { ball(g, w, s * .22, .68, .52, .17); ball(g, k, s * .2, .68, .66, .08); for (const q of [-.35, 0, .35]) ball(g, k, s * .55, .12, q, .13, .13, .13); const an = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .45), k); an.position.set(s * .2, 1.1, .35); an.rotation.z = -s * .35; g.add(an); } }
+    const g = type === 'sam' ? makeSam() : new THREE.Group(), w = lam(0xffffff), k = lam(0x17131f);
+    if (type === 'sam'); // built in sam.js
+    else if (type === 'bug') { const c = lam(0x8d4fd0); ball(g, c, 0, .5, 0, .6, .5, .7); ball(g, lam(0xb987ee), 0, .42, 0, .64, .25, .74); for (const s of [-1, 1]) { ball(g, w, s * .22, .68, .52, .17); ball(g, k, s * .2, .68, .66, .08); for (const q of [-.35, 0, .35]) ball(g, k, s * .55, .12, q, .13, .13, .13); const an = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .45), k); an.position.set(s * .2, 1.1, .35); an.rotation.z = -s * .35; g.add(an); } }
     else if (type === 'ghost') { const c = lam(0xf4f2ff, { transparent: true, opacity: .82, emissive: 0x35325a }); ball(g, c, 0, .7, 0, .72, .8, .72); for (let i = 0; i < 5; i++) ball(g, c, Math.cos(i / 5 * TAU) * .45, .1, Math.sin(i / 5 * TAU) * .45, .26); for (const s of [-1, 1]) ball(g, k, s * .24, .82, .62, .11, .17, .08); ball(g, lam(0xe0607a), 0, .5, .68, .16, .1, .06); }
     else { const c = clipMesh(.22, 0xbfc9d6); c.position.y = .75; g.add(c); }
     g.position.set(x, y, z); this.scene.add(g); this.mobs.push({ type, g, hx: x, hy: y, hz: z, r, a: Math.random() * TAU, dead: 0, t: Math.random() * 9 });
   }
   bug(x, z, r) { this.mob('bug', x, this.topAt(x, z).y, z, r); }
+  sam(x, z, r) { this.mob('sam', x, this.topAt(x, z).y, z, r); }
   ghost(x, y, z) { this.mob('ghost', x, y - 1.3, z, 3); }
   painting(id, x, y, z, ry) {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
@@ -171,7 +174,7 @@ class World {
     else { const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: 0x2a0f3f })); p.position.set(x, y + 4, z - .5); this.scene.add(p); this.zones.push({ test: q => Math.abs(q.x - x) < 4 && q.z < z + .6, go: () => travel('boss') }); this.signs.push({ x, y, z: z + 5, r: 3, dyn: () => '6 Sparks! The door is open. Something in there is counting paperclips.' }); }
   }
   boss() { const g = new THREE.Group(), c = clipMesh(1, 0xc9d3e0); c.position.y = 3.4; g.add(c); g.position.set(0, 0, -12); this.scene.add(g); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .22, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffd25e })); ring.rotation.x = Math.PI / 2; ring.visible = false; this.scene.add(ring); this.bs = { g, c, hp: 3, st: 'wait', t: 0, hops: 0, vy: 0, vx: 0, vz: 0, ring, rr: -1 }; }
-  burst(p, color, n = 10, sp = 5) { const m = new THREE.MeshBasicMaterial({ color }); for (let i = 0; i < n; i++) { const o = new THREE.Mesh(SPH, m); o.scale.setScalar(.13); o.position.copy(p); this.scene.add(o); const a = Math.random() * TAU; this.fx.push({ o, v: V(Math.cos(a) * sp * Math.random(), sp * (.4 + Math.random() * .8), Math.sin(a) * sp * Math.random()), t: .6 }); } }
+  burst(p, color, n = 10, sp = 5, size = 1) { const m = new THREE.MeshBasicMaterial({ color }); for (let i = 0; i < n; i++) { const o = new THREE.Mesh(SPH, m); o.scale.setScalar(.13 * size); o.position.copy(p); this.scene.add(o); const a = Math.random() * TAU; this.fx.push({ o, v: V(Math.cos(a) * sp * Math.random(), sp * (.4 + Math.random() * .8), Math.sin(a) * sp * Math.random()), t: .6, size }); } }
   dispose() { this.scene.remove(dario); this.scene.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); this.scene.background?.dispose?.(); this.sun.shadow.map?.dispose?.(); }
 }
 function clipMesh(s, color) {
@@ -296,6 +299,16 @@ function stepPlayer(dt) {
 function lavaHop() { say('lava'); respawnSafe(); }
 function respawnSafe() { const p = player; $('fade').style.transition = 'none'; $('fade').style.opacity = 1; requestAnimationFrame(() => { $('fade').style.transition = ''; $('fade').style.opacity = 0; }); p.pos.copy(p.safe); p.pos.y += .3; p.vel.set(0, 0, 0); p.inv = 1.4; p.mode = 'air'; p.stun = .25; p.grounded = false; p.ground = null; }
 let shake = 0;
+function stepSam(m, dx, dz, d, dt) { // stroll, then hype up (the warning), dash in a straight line, and run out of breath
+  const g = m.g.position, go = st => { m.st = st; m.stT = 0; }; m.st ??= 'stroll'; m.stT = (m.stT ?? 0) + dt; let sp = 0;
+  if (m.st === 'stroll') { sp = 1.2; m.a += Math.sin(m.t * .7) * dt; if (m.stT > .6 && d < 9 && Math.abs(player.pos.y - g.y) < 3 && Math.hypot(player.pos.x - m.hx, player.pos.z - m.hz) < m.r + 3) { go('hype'); sfx.boing(); } }
+  else if (m.st === 'hype') { if (m.stT < .7) m.a += clamp(angDiff(m.a, Math.atan2(dx, dz)), -7 * dt, 7 * dt); if (m.stT > .95) { go('dash'); sfx.long(); } } // aim locks just before he goes
+  else if (m.st === 'dash') { sp = 11; if (m.stT > .75) go('puffed'); }
+  else if (m.stT > 2) go('stroll');
+  const nx = g.x + Math.sin(m.a) * sp * dt, nz = g.z + Math.cos(m.a) * sp * dt, hd = Math.hypot(nx - m.hx, nz - m.hz), out = hd > m.r, k = out ? m.r / hd : 1;
+  g.x = m.hx + (nx - m.hx) * k; g.z = m.hz + (nz - m.hz) * k; if (out) { if (m.st === 'dash') go('puffed'); else m.a += 2.5 * dt; }
+  g.y = world.topAt(g.x, g.z, g.y + 1).y; m.g.rotation.y = m.a; animSam(m.g, m.st, m.stT, dt);
+}
 function stompable(dx, dy, dz, r, h) { return Math.hypot(dx, dz) < r + RAD && player.vel.y < 0 && dy > h * .35 && dy < h + .3 && !player.grounded; }
 function stepThings(dt) {
   const p = player, c = p.pos;
@@ -304,15 +317,19 @@ function stepThings(dt) {
   for (const s of world.spinners) { s.a += s.sp * dt; s.g.rotation.y = -s.a; const ux = Math.cos(s.a), uz = Math.sin(s.a), rx = c.x - s.x, rz = c.z - s.z, l = clamp(rx * ux + rz * uz, -s.len, s.len), d = Math.hypot(rx - ux * l, rz - uz * l); if (d < RAD + .15 && c.y < s.y + .2 && c.y + TALL > s.y - .2) hurt(1, s.x + ux * l, s.z + uz * l); }
   for (const m of world.mobs) {
     const g = m.g.position; if (m.dead) { m.dead -= dt; m.g.scale.y = Math.max(.08, m.g.scale.y - dt * 8); if (m.dead <= 0) { m.dead = -1; m.g.visible = false; } if (m.dead < 0) { m.gone = true; } continue; }
-    m.t += dt; const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz), near = d < 8 && Math.abs(c.y - g.y) < 3 && Math.hypot(c.x - m.hx, c.z - m.hz) < m.r + 4; const sp = near ? 3.4 : 1.4;
+    m.t += dt; const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz), sam = m.type === 'sam';
+    if (sam) stepSam(m, dx, dz, d, dt); else {
+    const near = d < 8 && Math.abs(c.y - g.y) < 3 && Math.hypot(c.x - m.hx, c.z - m.hz) < m.r + 4; const sp = near ? 3.4 : 1.4;
     const want = near ? Math.atan2(dx, dz) : m.a + Math.sin(m.t * .7) * dt; m.a += clamp(angDiff(m.a, want), -4 * dt, 4 * dt); let nx = g.x + Math.sin(m.a) * sp * dt, nz = g.z + Math.cos(m.a) * sp * dt; const hd = Math.hypot(nx - m.hx, nz - m.hz); if (hd > m.r) { nx = m.hx + (nx - m.hx) * m.r / hd; nz = m.hz + (nz - m.hz) * m.r / hd; if (!near) m.a += 2.5 * dt; }
     g.x = nx; g.z = nz; m.g.rotation.y = m.a; g.y = m.type === 'ghost' ? m.hy + .3 + Math.sin(m.t * 2) * .3 : world.topAt(nx, nz, g.y + 1).y + Math.abs(Math.sin(m.t * 9)) * .08;
+    }
     const dy = c.y - g.y; const hitting = (p.punchT > 0 || p.mode === 'dive') && d < 2 && Math.abs(dy) < 1.5 && Math.abs(angDiff(p.yaw, Math.atan2(-dx, -dz))) < 1.1;
-    if (hitting) { m.dead = .35; sfx.stomp(); world.burst(g, 0xc79bff, 10, 5); if (WORLDS[world.id]) addToken(2); continue; }
-    if (stompable(dx, dy, dz, .65, 1.1)) { m.dead = .35; p.vel.y = input.jump ? 15 : 10; p.mode = 'jump'; p.airT = 0; sfx.stomp(); world.burst(g, 0xc79bff, 10, 5); if (WORLDS[world.id]) addToken(2); } else if (d < .65 + RAD - .1 && dy > -1.4 && dy < .9) hurt(1, g.x, g.z);
+    const pop = () => { m.dead = .35; sfx.stomp(); if (sam) { world.burst(V(g.x, g.y + .6, g.z), 0xfff6ea, 16, 5, 3.2); sfx.boing(); } else world.burst(g, 0xc79bff, 10, 5); };
+    if (hitting) { pop(); if (WORLDS[world.id]) addToken(2); continue; }
+    if (stompable(dx, dy, dz, .65, sam ? 1.5 : 1.1)) { pop(); p.vel.y = input.jump ? 15 : 10; p.mode = 'jump'; p.airT = 0; if (WORLDS[world.id]) addToken(2); } else if (d < .65 + RAD - .1 && dy > -1.4 && dy < .9) hurt(1, g.x, g.z);
   }
   world.mobs = world.mobs.filter(m => !m.gone);
-  for (const f of world.fx) { f.t -= dt; f.v.y -= 14 * dt; f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(Math.max(.01, f.t * .24)); if (f.t <= 0) world.scene.remove(f.o); } world.fx = world.fx.filter(f => f.t > 0);
+  for (const f of world.fx) { f.t -= dt; f.v.y -= 14 * dt; f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(Math.max(.01, f.t * .24 * f.size)); if (f.t <= 0) world.scene.remove(f.o); } world.fx = world.fx.filter(f => f.t > 0);
   if (world.bs) stepBoss(dt);
   if (!transit && p.celebrate <= 0) for (const z of world.zones) if (z.test(c)) { z.go(); break; }
   let s = ''; for (const q of world.signs) if (Math.hypot(q.x - c.x, q.z - c.z) < (q.r || 2.4) && Math.abs(q.y - c.y) < 2.5) s = q.dyn ? q.dyn() : q.text;
