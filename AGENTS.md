@@ -57,7 +57,7 @@
 - `vo/lines.json` is the recording script. Set `"take": 2` on a line to use take 2; otherwise the last take is used.
 - `npm run record` opens the SoundCraft session. `npm run vo` cuts the saved recording into clips and builds. You cannot hear audio, so ask the user how it sounds.
 - `vo/lines-chip.json` is the script for the Chip story, with its own session: `npm run record chip`, `npm run vo chip`.
-- Chip story captions come from the `say` field in that file. Leave the `keep` trims as they are.
+- Chip story captions come from the `say` field in that file. `keep` trims a clip to those seconds. Do not add or change a trim without asking Brett.
 - Dario, Sam and Elon are real people. They are never paired with each other. Chip is fictional.
 - Do not reorder lines in a script after recording. Their order sets where each line sits in the recording.
 
