@@ -29,7 +29,10 @@ export function makeStory(G) { // G: player, cam, camera, toast, travel, leaveSe
   function close() { lines = null; st.busy = false; st.shot = null; p.pose = null; document.body.classList.remove('scene'); $('talk').className = ''; duck(false); }
   st.stop = () => { if (lines) { hush(); close(); } barkT = 0; $('talk').className = ''; p.pose = null; }; // leaving a world ends whatever was being said
   st.bark = id => { if (st.busy) return; barkT = Math.max(caption(id, '', 'bark'), say(id) || 0) + .4; }; // talk over the action, without stopping it
+  let clock = 0, next = 0, lastLine = ''; // chatter from characters you walk past: one at a time, never twice in a row
+  st.mutter = (ids, gap = 7) => { if (st.busy || (gap ? barkT > 0 || clock < next : false)) return false; const l = ids.filter(i => i !== lastLine), id = (l.length ? l : ids)[Math.random() * (l.length || ids.length) | 0]; lastLine = id; next = clock + 7; st.bark(id); return true; };
   st.step = (dt, input) => {
+    clock += dt;
     if (barkT > 0 && (barkT -= dt) <= 0 && !lines) $('talk').className = '';
     if (!lines) return; t += dt; lines[at].tick?.(t, dt); const skip = input.jumpP && t > .25; input.jumpP = input.crouchP = input.punchP = false;
     if (!skip && t < len) return; at++; if (at < lines.length) open(); else { hush(); const d = done; close(); d?.(); }
@@ -65,11 +68,17 @@ export function makeStory(G) { // G: player, cam, camera, toast, travel, leaveSe
       const halo = new THREE.Mesh(new THREE.RingGeometry(.95, 1.05, 40), glowing(0xff8fc0, { opacity: .7, side: 2 })); g.add(halo);
       this.anim.push((t, dt) => { if (got) { g.scale.setScalar(Math.max(.001, g.scale.x - dt * 3)); return; } g.position.y = y + 2 + Math.sin(t * 2) * .12; paper.rotation.y = Math.sin(t * 1.2) * .7; halo.scale.setScalar(1 + Math.sin(t * 3) * .06); if (!st.busy && p.pos.distanceTo(V(x, y, z)) < 2.1) { got = true; sfx.heart(); this.burst(g.position, 0xff8fc0, 18, 6); read(this, id, x, y, z, paper); } }); void stand;
     },
+    npc(who, x, z, ids, pose, yaw = 0) { // somebody to run into. Says one of these lines when you come close, and again now and then while you stay
+      const [make, anim] = { sam: [makeSam, animSam], elon: [makeElon, animElon], chip: [makeChip, animChip] }[who], y = this.topAt(x, z).y, a = actor(this, make(), anim, pose, x, y, z, yaw); let wait = 0;
+      this.anim.push((t, dt) => { if (!G.playing || st.busy) return; wait -= dt; const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz); if (d < 12) { let r = (Math.atan2(dx, dz) - a.o.rotation.y) % TAU; if (r > Math.PI) r -= TAU; if (r < -Math.PI) r += TAU; a.o.rotation.y += r * (1 - Math.exp(-5 * dt)); }
+        if (d < .85 && Math.abs(p.pos.y - y) < 1.6) { p.pos.x = x + dx / (d || 1) * .85; p.pos.z = z + dz / (d || 1) * .85; } if (d < 5 && Math.abs(p.pos.y - y) < 3 && wait <= 0 && st.mutter(ids)) wait = 12; }); (this.npcs ||= []).push({ who, x, y, z });
+    },
     exit() { G.leaveSecret(); },
     arrival(id) { let t = 0; this.anim.push((_, dt) => { if (t >= 0 && (t += dt) > 2.8) { t = -1; st.bark(id); } }); },
     chipSigns() { // in front of the castle, and the garden table once everyone is friends
       this.signs.push({ x: -10.2, y: 0, z: 5, r: 3.6, dyn: () => pages() < 3 ? `SEALED WITH A HEART. It wants 3 diary pages. You have ${pages()}. Cracked hearts in the first three worlds go deeper than they look.` : '' }, { x: 10.2, y: 0, z: 5, r: 3.6, dyn: () => G.save.gala ? '' : 'This painting has a launch window. It opens after a certain dance.' });
       if (G.save.chip) this.table(-22, 17);
+      else { this.npc('sam', -8, 36, ['sam-go', 'sam-friends', 'sam-flowers'], 'cheer', .6); this.npc('elon', 9, 24, ['elon-invite', 'elon-trip', 'elon-buy'], 'hips', -.4); this.npc('chip', -7, 13, ['chip-fans', 'chip-page3', 'chip-invite'], 'wave', .7); }
     },
     shell(x, z, r, y0, y1) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r * .82, r, y1 - y0, 40, 1, true), new THREE.MeshLambertMaterial({ color: 0x9cc4d2, side: 1, map: mat('stone').map })); c.position.set(x, (y0 + y1) / 2, z); this.scene.add(c); for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(r * (1 - .18 * i / 5) - .4, .5, 8, 48), mat('metal')); m.rotation.x = Math.PI / 2; m.position.set(x, y0 + (y1 - y0) * i / 5, z); this.scene.add(m); } const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshLambertMaterial({ color: 0x3fb4d8, emissive: 0x0c4a66 })); w.rotation.x = -Math.PI / 2; w.position.set(x, -17, z); this.scene.add(w); },
     canopy(x, y, z, r) { const g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g); for (let i = 0; i < 12; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, 3, 1, 1, false, i / 12 * TAU, TAU / 12), mat('plain', i % 2 ? 0xfff0d8 : 0xff5d8f)); c.position.y = 1.5; g.add(c); } const pole = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 8, 14), mat('plain', 0xffd25e)); pole.position.set(x, y - 4, z); this.scene.add(pole); this.anim.push((t, dt) => { g.rotation.y += dt * .45; }); },

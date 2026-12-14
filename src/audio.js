@@ -18,6 +18,7 @@ let waiting = null, speaking = null;
 export function say(group, chance = 1) {
   if (!ac || Math.random() > chance) return; const list = voice[group];
   if (!list) { if (group === 'greet') waiting = group; return; }
+  if (soundBlocked() && group !== 'greet') return;
   const p = PRIORITY[group] ?? 6; // story lines beat everything, including each other
   if (speaking) { if (p < 6 && speaking.p >= p) return; hush(); } // important lines cut in, others wait
   let i = Math.random() * list.length | 0; if (i === lastSaid[group]) i = (i + 1) % list.length; lastSaid[group] = i; // no immediate repeats
@@ -30,16 +31,19 @@ let volume = 1;
 const level = () => muted ? 0 : .5 * volume * volume; // squared, because ears are not linear
 export function setVolume(v) { volume = v; if (master) master.gain.value = level(); }
 export function toggleMute() { muted = !muted; if (master) master.gain.value = level(); return muted; }
+// Browsers keep sound off until a click, a tap or a key. A controller button does not count, so listen for the first one that does.
+export const soundBlocked = () => !!ac && ac.state !== 'running';
+for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(e, () => { if (soundBlocked()) ac.resume().catch(() => {}); }, true);
 export function sleepAudio(on) { if (ac) (on ? ac.suspend() : ac.resume()).catch(() => {}); }
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 function tone(f0, f1, dur, type = 'square', vol = .2, t = ac.currentTime, out = master) {
-  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+  if (soundBlocked()) return; /* or it would all play at once later */ const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
   o.connect(g).connect(out); o.start(t); o.stop(t + dur + .02);
 }
 function noise(dur, vol, freq, t = ac.currentTime, out = master) {
-  const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
+  if (soundBlocked()) return; const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur);
 }
 const seq = (notes, gap, dur, type, vol) => notes.forEach((n, i) => tone(hz(n), hz(n), dur, type, vol, ac.currentTime + i * gap));

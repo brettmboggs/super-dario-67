@@ -66,7 +66,7 @@ await fight('sam', () => place('hype', 0, 4.5, -137.5), () => { // sidestep the 
 // the Chip story by thumb: every map, a scene tapped through, and the rocket
 await ev(`window.brain = ${brain}; window.rocketBrain = ${rocketBrain}`);
 for (const [id, pts] of Object.entries(CHIP)) {
-  await place(id, ...pts[0]); let n = 1; for (; n < pts.length; n++) { let ok = false; for (let f = 0; f < 60 * 30 && !ok; f++) { const v = await ev(q => { __g.player.hp = 6; return brain(q); }, pts[n]); if (v.done) ok = true; else { await thumbs(v); await tick(); } } if (!ok) break; }
+  await place(id, ...pts[0]); let n = 1, climbs = 0; for (; n < pts.length; n++) { let ok = false; for (let f = 0; f < 60 * 20 && !ok; f++) { const v = await ev(q => { __g.player.hp = 6; return brain(q); }, pts[n]); if (v.done) ok = true; else { await thumbs(v); await tick(); } } if (!ok) { if (climbs++ > 1) break; const y = await ev(() => __g.player.pos.y); while (n > 1 && pts[n - 1][1] > y + .5) n--; n = Math.max(0, n - 2); } }
   await thumbs({ x: 0, y: 0 }); check('climb ' + id, n === pts.length, [n - 1, pts.length - 1]);
 }
 await place('gala', 0, 14.1, -147); await tick(5); const busy = () => ev(() => __g.story.busy); let taps = 0; check('scene starts', await busy()); await ev(() => __g.render()); await shot('scene');

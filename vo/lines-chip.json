@@ -10,7 +10,7 @@
     { "id": "chip-sale-1", "who": "CHIP", "say": "I'm not for sale!", "when": "Elon tries to buy the dance", "keep": [[0, 1.55]] },
     { "id": "chip-help-1", "who": "CHIP", "say": "Curly! Wavy! Heeeelp!", "when": "Carried off in the rocket, getting further away" },
     { "id": "chip-mars-1", "who": "CHIP", "say": "You came from Mars? For me?", "when": "Rescued" },
-    { "id": "chip-invite-1", "who": "CHIP", "say": "Just ask, and you're invited. No rockets indoors, though.", "when": "Forgiving Elon", "keep": [[2.05, 6.1]] },
+    { "id": "chip-invite-1", "who": "CHIP", "say": "This isn't Epstein's Island. Just ask, and you're invited. No rockets indoors, though.", "when": "Forgiving Elon" },
     { "id": "chip-friends-1", "who": "CHIP", "say": "Let's be friends first. I have a low context limit.", "when": "The ending, to Dario and Sam" },
     { "id": "chip-table-1", "who": "CHIP", "say": "Saved you a seat, gay boy.", "when": "Back at the castle garden" },
     { "next": "DARIO", "how": "Same voice as last time" },

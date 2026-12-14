@@ -47,6 +47,8 @@
 - A normal jump clears 2.4 up and about 7 across. Keep required hops under 2 up and 4.5 across, edge to edge.
 - Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way. `hype` is a bonus world: 67 tokens, no Spark, its prize is the handrail. `gala` and `mars` are bonus worlds too: 67 or more tokens, no Spark.
 - Secret maps (`minimum`, `tower`, `storage`) have no token minimum and no Spark. Each needs one `L.page` and one `L.hatch` leading to it. Their tokens are added to the world above.
+- Collected tokens are saved per world in `save.tokens`, by their order in the map. Add new `L.tok` or `L.ring` calls at the end of a map.
+- `L.npc(who, x, z, lines, pose)` puts a talking Sam, Elon or Chip in a map (`src/chip.js`). Enemies talk through `story.mutter`.
 - Story progress is saved as `save.letters`, `save.gala` and `save.chip`. Saves without them must keep loading.
 - Sign text can differ by device: `{Press Space|Tap Jump}` shows the first part on computers and the second on phones.
 - Useful box options: `tex`, `cap`, `move: t => [dx, dy, dz]`, `fall: true`.

@@ -5,9 +5,10 @@ await ev(() => document.querySelector('#start').click()); await pg.waitForTimeou
 const check = (n, ok, v = '') => { if (!ok) bad.push(n + ': ' + JSON.stringify(v)); console.log(ok ? 'ok  ' : 'FAIL', n, JSON.stringify(v)); };
 for (const [id, pts] of Object.entries(CHIP)) {
   const r = await ev(([id, pts]) => {
-    __g.load(id); const p = __g.player, w = __g.world, out = []; p.pos.set(...pts[0]); let hurts = 0, falls = 0;
+    __g.load(id); const p = __g.player, w = __g.world, out = []; p.pos.set(...pts[0]); let hurts = 0, climbs = 0;
     for (let i = 1; i < pts.length; i++) { const from = p.pos.clone(); let ok = false, f = 0, hp = p.hp; const miss = [];
-      for (; f < 60 * 30 && !ok; f++) { let v = brain(pts[i]); if (v.done) { ok = true; break; } __g.input.bot = () => ({ ...v, crouch: false, camX: 0, camY: 0 }); if (w.id === 'mars') p.inv = p.inv; __g.tick(1 / 60); if (p.hp < hp) { hurts++; miss.push(p.pos.toArray().map(v => v.toFixed(1)).join()); } hp = p.hp = Math.max(p.hp, 3); }
+      for (; f < 60 * 20 && !ok; f++) { let v = brain(pts[i]); if (v.done) { ok = true; break; } __g.input.bot = () => ({ ...v, crouch: false, camX: 0, camY: 0 }); if (w.id === 'mars') p.inv = p.inv; __g.tick(1 / 60); if (p.hp < hp) { hurts++; miss.push(p.pos.toArray().map(v => v.toFixed(1)).join()); } hp = p.hp = Math.max(p.hp, 3); }
+      if (!ok && climbs < 2) { climbs++; let j = i - 1; while (j > 0 && pts[j][1] > p.pos.y + .5) j--; i = j - 1; continue; } // fell to a lower level: climb back up from there, like a player
       out.push({ i, ok, s: +(f / 60).toFixed(1), miss, at: ok ? 0 : p.pos.toArray().map(v => v.toFixed(1)).join() }); if (!ok) { p.pos.set(pts[i][0], pts[i][1] + .3, pts[i][2]); p.vel.set(0, 0, 0); } }
     return { out, hurts };
   }, [id, pts]);
@@ -24,7 +25,7 @@ await ev(() => {
   window.sweep = () => { const w = __g.world, p = __g.player; let missed = 0; for (const t of w.tokens) { const g = t.g.position; p.pos.set(g.x, g.y - .8, g.z); p.vel.set(0, 0, 0); p.inv = 1; p.celebrate = 0; p.hp = 6; __g.tick(1 / 120); if (!t.got) missed++; if (__g.story.busy) scene(true); } return { count: w.count, missed }; };
 });
 const fade = () => pg.waitForTimeout(700), fresh = async s => { await ev(s => { __g.manual(false); localStorage.setItem('super-dario-67', JSON.stringify(s)); }, s); };
-await ev(() => { __g.save.letters = undefined; delete __g.save.gala; delete __g.save.chip; __g.load('hub'); });
+await ev(() => { __g.save.letters = undefined; delete __g.save.tokens; delete __g.save.gala; delete __g.save.chip; __g.load('hub'); });
 // front-wall paintings are sealed
 for (const [n, x] of [['gala', -10.2], ['mars', 10.2]]) { await ev(x => { put(x, .2, 5); K = { y: 1 }; run(90); }, x); await fade(); check(n + ' painting sealed', await ev(() => { K = null; return __g.world.id === 'hub'; }), await ev(() => document.querySelector('#sign').textContent)); }
 // three cracked hearts: pound in, read, come back with your tokens
@@ -36,6 +37,11 @@ for (const [parent, x, z, id, page] of [['hills', -34, 22, 'minimum', [0, 10.6, 
   await ev(([x, y, z]) => { put(x + 3, y + .1, z + 3); K = { y: 1 }; run(40); K = null; }, page); await fade(); const w = await ev(() => [__g.world.id, __g.world.count]); // the way out opens beside the page
   check('back to ' + parent + ' with tokens', w[0] === parent && w[1] === n0 + r.got, [w, n0, r.got]);
 }
+// tokens stay collected, through leaving and reloading; the door says what is missing
+const keep = await ev(() => { __g.load('hills'); const n = __g.world.count, g = __g.world.tokens.filter(t => t.got).length; __g.load('hub'); return { n, g, saved: JSON.parse(localStorage.getItem('super-dario-67')).tokens.hills.n }; }); check('tokens are kept', keep.n >= 6 && keep.g >= 5 && keep.saved === keep.n, keep);
+check('door names what is missing', await ev(() => { put(0, .2, -38.5); run(10); return /Gradient Descent Hills: the Spark at the end and tokens \(\d+ of 67\)/.test(document.querySelector('#sign').textContent); }), await ev(() => document.querySelector('#sign').textContent));
+const met = await ev(() => { const o = {}; for (const q of __g.world.npcs) { put(q.x, q.y + .1, q.z + 3); run(500); o[q.who] = [document.querySelector('#who').textContent, +q.y.toFixed(1)]; } return o; }); check('Sam, Elon and Chip talk at the castle', met.sam?.[0] === 'SAM' && met.elon?.[0] === 'ELON' && met.chip?.[0] === 'CHIP', met);
+check('Sam talks in the hills', await ev(() => { __g.load('hills'); const m = __g.world.mobs.find(m => m.type === 'sam'), g = m.g.position; put(g.x + 4, g.y + 1, g.z); document.querySelector('#who').textContent = ''; run(500, () => { __g.player.hp = 6; }); return document.querySelector('#who').textContent === 'SAM'; }));
 // the dance
 await ev(() => { __g.load('hub'); put(-10.2, .2, 5); K = { y: 1 }; run(90); K = null; }); await fade(); check('gala painting open', await ev(() => __g.world.id) === 'gala');
 check('gala tokens', await ev(() => { const r = sweep(); return r.count >= 67 && !r.missed ? r : { bad: r }; }).then(r => (globalThis.r = r, !r.bad)), globalThis.r);
@@ -54,4 +60,7 @@ await pg.evaluate(() => { __g.input.bot = () => ({ x: 0, y: 0 }); __g.manual(fal
 const reload = async () => { await pg.reload(); await pg.waitForTimeout(600); return ev(() => __g.save); }; let sv = await reload(); check('story saved', sv.gala === 1 && sv.chip === 1 && Object.keys(sv.letters).length === 3, sv);
 for (const old of [{ sparks: { 'hills:top': 1 } }, { sparks: { 'hills:top': 1, 'boss:top': 1 }, rail: 1 }, null]) { await fresh(old); sv = await reload(); const ok = await ev(() => { for (const l of ['hub', 'hills', 'foundry', 'clouds', 'gala', 'mars', 'hub']) __g.load(l); return __g.story.pages(); }); check('old save loads', ok === 0 && Object.keys(sv.sparks).length === Object.keys(old?.sparks || {}).length && sv.rail === old?.rail, sv); }
 await fresh({ sparks: { 'hills:top': 1 }, letters: { minimum: 1, tower: 1, storage: 1 }, gala: 1, chip: 1 }); await reload(); await ev(() => document.querySelector('#start').click()); await pg.waitForTimeout(4300); await pg.keyboard.press('KeyP'); await pg.waitForTimeout(250); await pg.click('#reset'); await pg.click('#reset'); await pg.waitForTimeout(700); sv = await ev(() => __g.save); check('erase clears the story', !sv.gala && !sv.chip && !Object.keys(sv.letters || {}).length && !Object.keys(sv.sparks).length && await ev(() => !__g.world.signs.some(s => s.text?.startsWith('RESERVED'))), sv);
+// started with a controller: browsers block sound, so the game says so, and one key turns it on
+{ const { b, pg } = await open(false, false, () => { let on = false; setTimeout(() => { on = true; }, 1500); setTimeout(() => { on = false; }, 1800); navigator.getGamepads = () => [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0 && on, value: 0 })) }]; setTimeout(() => { window.rec = [__g.mode, __g.soundBlocked(), document.querySelector('#nosound').style.display]; }, 7000); }); // no page.evaluate before this point: it counts as a click
+  await pg.waitForTimeout(7200); await pg.keyboard.press('KeyQ'); await pg.waitForTimeout(500); const r = await pg.evaluate(() => [rec, __g.soundBlocked(), document.querySelector('#nosound').style.display]); check('sound after a controller start', '' + r === 'play,true,block,false,none', r); await b.close(); }
 bad.push(...pg.errs); await b.close(); console.log(bad.length ? 'FAILED\n' + bad.join('\n') : 'story ok'); process.exit(bad.length ? 1 : 0);

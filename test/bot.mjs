@@ -31,7 +31,8 @@ export function brain([tx, ty, tz, o = {}]) {
 export function rocketBrain() {
   const p = __g.player, w = __g.world, b = w.rk, o = b.o.position; __g.cam.yaw = 0; let x = 0, z = 0, jumpP = false;
   const high = !p.grounded && p.pos.y > b.y + 4.6, go = (X, Z) => { const dx = X - p.pos.x, dz = Z - p.pos.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, d / 2); x = dx / d * k; z = dz / d * k; return d; };
-  if (high) go(o.x, o.z);
+  if (high) go(Math.max(b.x - 18, Math.min(b.x + 18, o.x)), Math.max(b.z - 18, Math.min(b.z + 18, o.z)));
+  else if (Math.max(Math.abs(p.pos.x - b.x), Math.abs(p.pos.z - b.z)) > 17.5) go(b.x, b.z); // off the edge is the long way down
   else { const r = b.drops.find(q => Math.hypot(q.X - p.pos.x, q.Z - p.pos.z) < 2.8), pad = b.pads.filter(q => q.on).sort((a, c) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(c.x - p.pos.x, c.z - p.pos.z))[0];
     if (r && p.grounded) { go(p.pos.x * 2 - r.X + .01, p.pos.z * 2 - r.Z); if (Math.hypot(p.pos.x - b.x, p.pos.z - b.z) > 17) go(b.x, b.z); const m = Math.hypot(x, z) || 1; x /= m; z /= m; }
     else if (pad && b.st === 'fly') { const d = go(pad.x, pad.z); jumpP = p.grounded && d < 4; }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tex, mat, boxGeo, canvasTex } from './tex.js';
-import { initAudio, sfx, playSong, toggleMute, setVolume, sleepAudio, muted, say, said } from './audio.js';
+import { initAudio, sfx, playSong, toggleMute, setVolume, sleepAudio, soundBlocked, muted, say, said } from './audio.js';
 import { touch, setTouch, setupTouch, showTouch, readTouch } from './touch.js';
 import { makeDario, animDario, lookAt } from './dario.js';
 import { makeSam, animSam } from './sam.js';
@@ -37,6 +37,8 @@ function showPrefs() { $('vol').value = PREFS.vol * 100; $('cams').value = PREFS
 function setPref(k, v) { PREFS[k] = v / 100; if (k === 'vol') { if (muted) toggleMute(); setVolume(PREFS.vol); } showPrefs(); try { localStorage.setItem(KEY + '-settings', JSON.stringify(PREFS)); } catch {} }
 $('vol').oninput = e => setPref('vol', e.target.value); $('vol').onchange = () => sfx.token(); $('cams').oninput = e => setPref('cam', e.target.value); setVolume(PREFS.vol); showPrefs();
 const sparkCount = () => Object.keys(save.sparks).length;
+const tally = k => `${Math.min(67, save.tokens?.[k]?.n || 0)} of 67`;
+const missing = () => Object.entries(WORLDS).filter(([, w]) => !w.bonus).map(([k, w]) => [w.name, ['top', 'tokens'].filter(s => !save.sparks[k + ':' + s]).map(s => s === 'top' ? 'the Spark at the end' : `tokens (${tally(k)})`)]).filter(([, l]) => l.length).map(([n, l]) => n + ': ' + l.join(' and ')).join('.  ');
 
 // ---------- input ----------
 const keys = new Set(), input = { x: 0, y: 0, jump: false, jumpP: false, crouch: false, crouchP: false, camX: 0, camY: 0, bot: null };
@@ -226,7 +228,7 @@ class World {
   bossDoor(x, y, z) {
     const open = sparkCount() >= 6;
     const m = canvasTex(512, 512, (g, w) => { g.fillStyle = '#6b3d22'; g.fillRect(0, 0, w, w); g.strokeStyle = '#4a2814'; g.lineWidth = 10; for (let i = 0; i < 6; i++) g.strokeRect(i * 86, 0, 86, w); g.fillStyle = '#ffca45'; g.beginPath(); g.arc(256, 256, 150, 0, 7); g.fill(); g.fillStyle = '#7a3b0a'; g.font = '900 210px Arial Black,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6', 256, 270); });
-    if (!open) { const b = this.box(x, y + 8, z, 8, 8, 1, { tex: 'dirt' }); const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ map: m })); p.position.z = .52; b.g.add(p); this.signs.push({ x, y, z: z + 1.5, r: 3.6, dyn: () => `The door wants 6 Sparks. You have ${sparkCount()}.` }); }
+    if (!open) { const b = this.box(x, y + 8, z, 8, 8, 1, { tex: 'dirt' }); const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshLambertMaterial({ map: m })); p.position.z = .52; b.g.add(p); this.signs.push({ x, y, z: z + 1.5, r: 3.6, dyn: () => `The door wants 6 Sparks. You have ${sparkCount()}.  Still missing: ${missing()}.` }); }
     else { const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: 0x2a0f3f })); p.position.set(x, y + 4, z - .5); this.scene.add(p); this.zones.push({ test: q => Math.abs(q.x - x) < 4 && q.z < z + .6, go: () => travel('boss') }); this.signs.push({ x, y, z: z + 5, r: 3, dyn: () => '6 Sparks! The door is open. Something in there is counting paperclips.' }); }
   }
   boss() { const g = new THREE.Group(), c = clipMesh(1, 0xc9d3e0); c.position.y = 3.4; g.add(c); g.position.set(0, 0, -12); this.scene.add(g); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .22, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffd25e })); ring.rotation.x = Math.PI / 2; ring.visible = false; this.scene.add(ring); this.bs = { g, c, hp: 3, st: 'wait', t: 0, hops: 0, vy: 0, vx: 0, vz: 0, ring, rr: -1 }; }
@@ -256,7 +258,7 @@ function hud() {
   const B = world.bs || (world.big?.st !== 'idle' && world.big) || (world.rk?.st !== 'idle' && world.rk); $('boss').style.display = B && B.hp > 0 ? 'block' : 'none'; if (B) { $('bname').textContent = world.bs ? 'THE PAPERCLIP MAXIMIZER' : world.rk ? 'ELON, FULLY REUSABLE' : 'SAM, AT SCALE'; $('boss').querySelector('b').style.width = B.hp / 3 * 100 + '%'; }
 }
 function load(id) {
-  const from = world?.id; story.stop(); world?.dispose(); stash?.world.dispose(); stash = null; world = new World(id); const d = world.def;
+  const from = world?.id; story.stop(); world?.dispose(); stash?.world.dispose(); stash = null; world = new World(id); remember(world); const d = world.def;
   arrive(d.spawn, d.yaw);
   if (id === 'hub' && from && from !== 'hub') { const q = { hills: [-9, -14, Math.PI / 2], foundry: [9, -14, -Math.PI / 2], clouds: [-9, -28, Math.PI / 2], boss: [0, -30, 0], hype: [9, -28, -Math.PI / 2], gala: [-10.2, 5, 0], mars: [10.2, 5, 0] }[from] || [0, 30, 0]; arrive([q[0], .2, q[1] + (from === 'boss' ? 0 : 3)], 0, q[2]); }
   world.finale?.();
@@ -269,8 +271,8 @@ function arrive(pos, yaw, face = Math.PI) { // put Dario down in the current wor
 // Secret maps: the world you came from waits in `stash`, so its tokens and enemies are as you left them.
 let stash = null;
 function fadeTo(fn) { if (transit > 0) return; transit = 1; sfx.portal(); $('fade').style.opacity = 1; setTimeout(() => { fn(); $('fade').style.opacity = 0; transit = 0; }, 380); }
-function enterSecret(id, s) { fadeTo(() => { story.stop(); stash = { world, p: [s.x, s.y + .1, s.z + 2.6] }; world = new World(id); arrive(world.def.spawn, world.def.yaw); toast(world.def.title, world.def.hint); }); }
-function leaveSecret() { if (!stash) return travel(SECRETS[world.id]?.[0] || 'hub'); fadeTo(() => { story.stop(); const n = world.count, s = stash; world.dispose(); stash = null; world = s.world; world.scene.add(dario); arrive(s.p, world.def.yaw); player.inv = 1.5; if (n) addToken(n); }); }
+function enterSecret(id, s) { fadeTo(() => { story.stop(); stash = { world, p: [s.x, s.y + .1, s.z + 2.6] }; world = new World(id); remember(world); arrive(world.def.spawn, world.def.yaw); toast(world.def.title, world.def.hint); }); }
+function leaveSecret() { if (!stash) return travel(SECRETS[world.id]?.[0] || 'hub'); fadeTo(() => { story.stop(); const n = world.count, s = stash; world.dispose(); stash = null; world = s.world; world.scene.add(dario); arrive(s.p, world.def.yaw); player.inv = 1.5; if (n) addToken(n, true); }); }
 function travel(id) {
   if (transit > 0) return; transit = 1; sfx.portal(); $('fade').style.opacity = 1;
   setTimeout(() => { load(id); $('fade').style.opacity = 0; transit = 0; toast(WORLDS[id]?.name || world.def.title, WORLDS[id] ? WORLDS[id].hint || 'Find the summit Spark. Collect 67 tokens.' : id === 'boss' ? 'Dodge the slam. Pound it while it\'s dizzy.' : ''); }, 380);
@@ -283,7 +285,7 @@ function enterGame() { mode = 'play'; $('title').style.display = 'none'; $('hud'
 let pauseAt = 0;
 function togglePause() {
   if (performance.now() - pauseAt < 150) return; pauseAt = performance.now();
-  if (mode === 'play') { mode = 'pause'; $('plist').innerHTML = Object.entries(WORLDS).filter(([, w]) => !w.bonus).map(([k, w]) => `<b>${w.name}</b><br>` + w.sparks.map((s, i) => (save.sparks[k + ':' + ['top', 'tokens'][i]] ? '✹ ' : '○ ') + s).join('<br>')).join('<br>') + `<br><b>???</b><br>${save.sparks['boss:top'] ? '✹' : '○'} The 7th Spark` + (save.sparks['boss:top'] ? `<br><b>${WORLDS.hype.name}</b><br>${save.rail ? '✓' : '○'} One (1) handrail` : '') + (story.pages() ? `<br><b>Chip's diary</b><br>${'♥'.repeat(story.pages())}${'♡'.repeat(3 - story.pages())}` + (story.pages() > 2 ? ` · ${save.gala ? '✓' : '○'} The dance · ${save.chip ? '✓' : '○'} Mars` : '') : ''); $('leave').style.display = world.id === 'hub' ? 'none' : ''; $('pause').style.display = 'flex'; document.exitPointerLock?.(); }
+  if (mode === 'play') { mode = 'pause'; $('plist').innerHTML = Object.entries(WORLDS).filter(([, w]) => !w.bonus).map(([k, w]) => `<b>${w.name}</b><br>` + w.sparks.map((s, i) => (save.sparks[k + ':' + ['top', 'tokens'][i]] ? '✹ ' : '○ ') + s + (i && !save.sparks[k + ':tokens'] ? ` (${tally(k)})` : '')).join('<br>')).join('<br>') + `<br><b>???</b><br>${save.sparks['boss:top'] ? '✹' : '○'} The 7th Spark` + (save.sparks['boss:top'] ? `<br><b>${WORLDS.hype.name}</b><br>${save.rail ? '✓' : '○'} One (1) handrail` : '') + (story.pages() ? `<br><b>Chip's diary</b><br>${'♥'.repeat(story.pages())}${'♡'.repeat(3 - story.pages())}` + (story.pages() > 2 ? ` · ${save.gala ? '✓' : '○'} The dance · ${save.chip ? '✓' : '○'} Mars` : '') : ''); $('leave').style.display = world.id === 'hub' ? 'none' : ''; $('pause').style.display = 'flex'; document.exitPointerLock?.(); }
   else if (mode === 'pause') { mode = 'play'; $('pause').style.display = 'none'; jumpQ = crouchQ = false; if (!usingPad) lockMouse(); }
 }
 $('start').onclick = () => { usingPad = false; startGame(); }; $('resume').onclick = () => { sleepAudio(false); togglePause(); }; $('leave').onclick = () => { togglePause(); travel('hub'); };
@@ -374,11 +376,11 @@ function stepPlayer(dt) {
   if (p.pos.y < world.def.killY && !transit && !story.busy) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); say('fall'); respawnSafe(); } }
 }
 function lavaHop() { say('lava'); respawnSafe(); }
-function respawnSafe() { const p = player; $('fade').style.transition = 'none'; $('fade').style.opacity = 1; requestAnimationFrame(() => { $('fade').style.transition = ''; $('fade').style.opacity = 0; }); p.pos.copy(p.safe); p.pos.y += .3; p.vel.set(0, 0, 0); p.inv = 1.4; p.mode = 'air'; p.stun = .25; p.grounded = false; p.ground = null; }
+function respawnSafe() { const p = player; if (world.rk?.st === 'fly' || world.rk?.st === 'spin') p.safe.set(world.rk.x, world.rk.y, world.rk.z); /* not back at the edge he just fell off */ $('fade').style.transition = 'none'; $('fade').style.opacity = 1; requestAnimationFrame(() => { $('fade').style.transition = ''; $('fade').style.opacity = 0; }); p.pos.copy(p.safe); p.pos.y += .3; p.vel.set(0, 0, 0); p.inv = 1.4; p.mode = 'air'; p.stun = .25; p.grounded = false; p.ground = null; }
 let shake = 0;
 function stepSam(m, dx, dz, d, dt) { // stroll, then hype up (the warning), dash in a straight line, and run out of breath
   const g = m.g.position, go = st => { m.st = st; m.stT = 0; }; m.st ??= 'stroll'; m.stT = (m.stT ?? 0) + dt; let sp = 0;
-  if (m.st === 'stroll') { sp = 1.2; m.a += Math.sin(m.t * .7) * dt; if (m.stT > .6 && d < 9 && Math.abs(player.pos.y - g.y) < 3 && Math.hypot(player.pos.x - m.hx, player.pos.z - m.hz) < m.r + 3) { go('hype'); sfx.boing(); } }
+  if (m.st === 'stroll') { sp = 1.2; m.a += Math.sin(m.t * .7) * dt; if (m.stT > .6 && d < 9 && Math.abs(player.pos.y - g.y) < 3 && Math.hypot(player.pos.x - m.hx, player.pos.z - m.hz) < m.r + 3) { go('hype'); sfx.boing(); story.mutter(['sam-friends', 'sam-flowers', 'sam-go']); } }
   else if (m.st === 'hype') { if (m.stT < .7) m.a += clamp(angDiff(m.a, Math.atan2(dx, dz)), -7 * dt, 7 * dt); if (m.stT > .95) { go('dash'); sfx.long(); } } // aim locks just before he goes
   else if (m.st === 'dash') { sp = 11; if (m.stT > .75) go('puffed'); }
   else if (m.stT > 2) go('stroll');
@@ -389,7 +391,8 @@ function stepSam(m, dx, dz, d, dt) { // stroll, then hype up (the warning), dash
 function stompable(dx, dy, dz, r, h) { return Math.hypot(dx, dz) < r + RAD && player.vel.y < 0 && dy > h * .35 && dy < h + .3 && !player.grounded; }
 function stepThings(dt) {
   const p = player, c = p.pos;
-  for (const t of world.tokens) { if (t.got) continue; const g = t.g; g.rotation.y = world.t * 3; const dy = g.position.y - c.y; if (Math.hypot(g.position.x - c.x, g.position.z - c.z) < .95 && dy > -.7 && dy < TALL + .6) { t.got = true; g.visible = false; addToken(1); world.burst(g.position, 0xffd25e, 4, 3); } }
+  if (WORLDS[world.id] && !WORLDS[world.id].bonus && world.count >= 45 && world.count < 67) beacon(); else if (world.ray) world.ray.visible = false;
+  for (const t of world.tokens) { if (t.got) continue; const g = t.g; g.rotation.y = world.t * 3; const dy = g.position.y - c.y; if (Math.hypot(g.position.x - c.x, g.position.z - c.z) < .95 && dy > -.7 && dy < TALL + .6) { t.got = true; g.visible = false; kept(world.id).got.push(world.tokens.indexOf(t)); addToken(1); world.burst(g.position, 0xffd25e, 4, 3); } }
   for (const s of world.sparks) { s.m.rotation.y = world.t * 2; s.m.position.y = s.y + Math.sin(world.t * 2) * .15; if (!s.got && s.m.visible && s.m.position.distanceTo(V(c.x, c.y + .9, c.z)) < 1.7) { s.got = true; s.m.visible = false; world.burst(s.m.position, 0xff8a5a, 30, 9); if (world.id === 'boss') win(); else getSpark(s.id, WORLDS[world.id].sparks[0]); } }
   for (const s of world.spinners) { s.a += s.sp * dt; s.g.rotation.y = -s.a; const ux = Math.cos(s.a), uz = Math.sin(s.a), rx = c.x - s.x, rz = c.z - s.z, l = clamp(rx * ux + rz * uz, -s.len, s.len), d = Math.hypot(rx - ux * l, rz - uz * l); if (d < RAD + .15 && c.y < s.y + .2 && c.y + TALL > s.y - .2) hurt(1, s.x + ux * l, s.z + uz * l); }
   for (const m of world.mobs) {
@@ -401,7 +404,7 @@ function stepThings(dt) {
     g.x = nx; g.z = nz; m.g.rotation.y = m.a; g.y = m.type === 'ghost' ? m.hy + .3 + Math.sin(m.t * 2) * .3 : world.topAt(nx, nz, g.y + 1).y + Math.abs(Math.sin(m.t * 9)) * .08;
     }
     const dy = c.y - g.y; const hitting = (p.punchT > 0 || p.mode === 'dive') && d < 2 && Math.abs(dy) < 1.5 && Math.abs(angDiff(p.yaw, Math.atan2(-dx, -dz))) < 1.1;
-    const pop = () => { m.dead = .35; sfx.stomp(); if (sam) { world.burst(V(g.x, g.y + .6, g.z), 0xfff6ea, 16, 5, 3.2); sfx.boing(); } else world.burst(g, 0xc79bff, 10, 5); };
+    const pop = () => { m.dead = .35; sfx.stomp(); if (sam) { story.mutter(['sam-truce'], 0); world.burst(V(g.x, g.y + .6, g.z), 0xfff6ea, 16, 5, 3.2); sfx.boing(); } else world.burst(g, 0xc79bff, 10, 5); };
     if (hitting) { pop(); if (WORLDS[world.id]) addToken(2); continue; }
     if (stompable(dx, dy, dz, .65, sam ? 1.5 : 1.1)) { pop(); p.vel.y = input.jump ? 15 : 10; p.mode = 'jump'; p.airT = 0; if (WORLDS[world.id]) addToken(2); } else if (d < .65 + RAD - .1 && dy > -1.4 && dy < .9) hurt(1, g.x, g.z);
   }
@@ -416,14 +419,25 @@ function stepThings(dt) {
   if (story.busy) s = ''; s = s.replace(/\{(.*?)\|(.*?)\}/g, (_, keys, thumbs) => touch.on ? thumbs : keys);
   if (s !== signText) { if (s) { $('sign').textContent = s; sfx.sign(); } $('sign').style.opacity = s ? 1 : 0; signText = s; }
 }
-function addToken(n) { const b = world.count; world.count += n; if (player.hp < 6 && Math.floor(world.count / 6) > Math.floor(b / 6)) player.hp++; sfx.token(); hud(); if (WORLDS[world.id] && b < 67 && world.count >= 67) { if (!WORLDS[world.id].bonus) getSpark('tokens', WORLDS[world.id].sparks[1]); else { player.hp = 6; toast('6... 7!', 'No Spark for this one. Just full health and a warm feeling'); sfx.sixseven(); say('sixseven'); hud(); } } }
+function beacon() { // the last tokens are the hard ones to find, so light up the nearest
+  let best = null, m = 1e9; for (const t of world.tokens) if (!t.got) { const d = t.g.position.distanceToSquared(player.pos); if (d < m) { m = d; best = t; } }
+  const r = world.ray ||= (() => { const o = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd25e, transparent: true, opacity: .35, depthWrite: false, side: 2 })); world.scene.add(o); return o; })(); r.visible = !!best && m > 16; if (best) r.position.copy(best.g.position).y += 30;
+}
+// Tokens stay collected. save.tokens = { world: { n: how many, got: [which ones] } }. Secret maps pay into the world above them.
+const kept = id => (save.tokens ||= {})[id] ||= { n: 0, got: [] };
+function remember(w) { // hide what was already picked up
+  const secret = SECRETS[w.id]; if (!WORLDS[w.id] && !secret) return; const k = save.tokens?.[w.id]; if (!k) return;
+  for (const i of k.got) { const t = w.tokens[i]; if (t) { t.got = true; t.g.visible = false; } }
+  if (!secret) { w.count = k.n; if (k.n >= 67 && !WORLDS[w.id].bonus && !save.sparks[w.id + ':tokens']) setTimeout(() => { if (world === w && !save.sparks[w.id + ':tokens']) getSpark('tokens', WORLDS[w.id].sparks[1]); }, 1200); } // earned in a secret map, then left by the menu
+}
+function addToken(n, paid) { const b = world.count; world.count += n; if (!paid) { kept(SECRETS[world.id]?.[0] || world.id).n += n; persist(); } if (player.hp < 6 && Math.floor(world.count / 6) > Math.floor(b / 6)) player.hp++; sfx.token(); hud(); if (WORLDS[world.id] && b < 67 && world.count >= 67) { if (!WORLDS[world.id].bonus) getSpark('tokens', WORLDS[world.id].sparks[1]); else { player.hp = 6; toast('6... 7!', 'No Spark for this one. Just full health and a warm feeling'); sfx.sixseven(); say('sixseven'); hud(); } } }
 // Big Sam: same habits as the small ones, but hot air makes him bigger. Wait until he runs out, then bop.
 function resetBig() { const b = world.big; if (!b || b.hp <= 0) return; b.st = 'idle'; b.t = 0; b.hp = 3; b.size = 1.25; b.g.position.set(b.x, b.y, b.z); b.g.scale.setScalar(1.25); b.a = b.g.rotation.y = 0; hud(); }
 function stepBig(dt) {
   const b = world.big, g = b.g.position, p = player, c = p.pos, ph = 3 - b.hp, dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz), go = st => { b.st = st; b.t = 0; }, R = 13; b.t += dt;
   if (b.st === 'bye') return stepBye(b, dt);
   let want = 1.25, look = 'stroll';
-  if (b.st === 'idle') { b.a = Math.sin(b.t * .6) * .5; if (Math.abs(c.x) < 16 && c.z < -137 && Math.abs(c.y - b.y) < 2) { b.left = 1; go('hype'); hud(); sfx.inflate(); toast('Sam, at Scale', 'He gets bigger. Wait for him to run out of air.', 2.4); } }
+  if (b.st === 'idle') { b.a = Math.sin(b.t * .6) * .5; if (Math.abs(c.x) < 16 && c.z < -137 && Math.abs(c.y - b.y) < 2) { b.left = 1; go('hype'); hud(); sfx.inflate(); toast('Sam, at Scale', 'He gets bigger. Wait for him to run out of air.', 2.4); story.mutter(['sam-friends'], 0); } }
   else if (b.st === 'hype') { look = 'hype'; want = 2.2 + ph * .6; const T = b.chain ? .6 : 1.25 - ph * .12; if (b.t < T - .2) b.a += clamp(angDiff(b.a, Math.atan2(dx, dz)), -6 * dt, 6 * dt); if (b.t > T) { go('dash'); sfx.long(); } }
   else if (b.st === 'dash') {
     look = 'dash'; want = 2.2 + ph * .6; const sp = 13 + ph * 2; let x = g.x + Math.sin(b.a) * sp * dt, z = g.z + Math.cos(b.a) * sp * dt; const ex = clamp(x - b.x, -R, R), ez = clamp(z + 147, -R, R), wall = ex !== x - b.x || ez !== z + 147; g.x = b.x + ex; g.z = ez - 147;
@@ -490,7 +504,7 @@ function titleFrame(dt) { // Dario doing the bit in front of the castle
   world.t += dt; for (const a of world.anim) a(world.t, dt); player.celebrate = 1; player.pos.set(0, world.topAt(0, 34).y, 34); dario.visible = true; dario.position.copy(player.pos); dario.rotation.y = mx * .25; animDario(dario, player, world.t, dt); lookAt(dario, mx * .7, my * .45); camera.position.set(0, 1.75, 36.7); camera.lookAt(0, 1.62, 34); world.blob.position.set(0, player.pos.y + .03, 34); world.sun.target.position.copy(player.pos); world.sun.position.copy(player.pos).add(V(22, 48, 26));
 }
 let last = 0, manual = false;
-function frame(now) { requestAnimationFrame(frame); if (manual) return; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tune(dt); frameScale = dt * 60; pollInput(); if (mode === 'title' || mode === 'intro') titleFrame(dt); else if (mode === 'play') update(dt); renderer.render(world.scene, camera); }
+function frame(now) { requestAnimationFrame(frame); if (manual) return; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; $('nosound').style.display = mode !== 'title' && (soundBlocked() || muted || !PREFS.vol) ? 'block' : 'none'; $('nosound').textContent = soundBlocked() ? '🔇 Sound is blocked: click once or press any key' : muted ? '🔇 Muted: press M' : '🔇 Volume is at 0: see the pause menu'; tune(dt); frameScale = dt * 60; pollInput(); if (mode === 'title' || mode === 'intro') titleFrame(dt); else if (mode === 'play') update(dt); renderer.render(world.scene, camera); }
 const colors = ['#ff6a4d', '#ffd25e', '#57c8ff', '#7be07b', '#ff9ad1', '#b79bff']; let ci = 0;
 const word = s => [...s].map(c => c === ' ' ? '&nbsp;' : `<span style="color:${colors[ci++ % 6]};transform:rotate(${(ci % 3 - 1) * 4}deg)">${c}</span>`).join(''); $('l1').innerHTML = word('SUPER'); $('l2').innerHTML = word('DARIO 67');
 art.gala = chipArt.gala; art.mars = chipArt.mars;
@@ -498,4 +512,4 @@ const story = makeStory({ player, toast, travel, leaveSecret, hurt, hud, persist
 Object.assign(World.prototype, story.parts);
 setupTouch(togglePause); load('hub'); requestAnimationFrame(frame);
 // Test hook: lets an automated check drive the real simulation.
-window.__g = { said, story, enterSecret, get stash() { return stash; }, player, input, cam, get world() { return world; }, get mode() { return mode; }, get save() { return save; }, load, startGame, manual(v) { manual = v; }, tick(dt) { frameScale = dt * 60; pollInput(); if (mode === 'play') update(dt); }, render() { renderer.render(world.scene, camera); } };
+window.__g = { said, soundBlocked, story, enterSecret, get stash() { return stash; }, player, input, cam, get world() { return world; }, get mode() { return mode; }, get save() { return save; }, load, startGame, manual(v) { manual = v; }, tick(dt) { frameScale = dt * 60; pollInput(); if (mode === 'play') update(dt); }, render() { renderer.render(world.scene, camera); } };
