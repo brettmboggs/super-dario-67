@@ -1,12 +1,13 @@
 // Whole-game check: moves, paintings, tokens, hazards, boss, ending, save.
 import { open, OUT } from './h.mjs'; const bad = []; const { b, pg } = await open();
 await pg.evaluate(() => document.querySelector('#start').click()); await pg.waitForTimeout(4200);
+// 2 Sparks from each world, plus 167 tokens in the hills, plus the boss. The race and the Local Maximum are played in hills.mjs.
 const want = {
   'door locked': v => v[2] === 'hub', 'painting hills': v => v === 'hills', 'painting foundry': v => v === 'foundry', 'painting clouds': v => v === 'clouds',
   'tokens hills': v => v.count >= 67 && !v.missed, 'tokens foundry': v => v.count >= 67 && !v.missed, 'tokens clouds': v => v.count >= 67 && !v.missed,
-  hazards: v => v.lava[0] < 6 && v.spinner < 6 && v.fell[0] < 6 && v.touch < 6 && v.stomp[1] < v.stomp[0], sparks: v => v === 6, 'boss entered': v => v === 'boss',
-  fight: v => v.bossHp === 0, finish: v => v === 7, mode: v => v === 'win', 'painting hype': v => v === 'hype', 'tokens hype': v => v.count >= 67 && !v.missed && v.sparks === 7, checkpoint: v => v.z < -130 && v.boss === 'idle' && v.hp === 6,
-  'bounce off': v => v.hp === 3 && v.up, 'sam hurts': v => v < 6, 'sam fight': v => v.bossHp === 0 && v.rail === 1 && v.sparks === 7, 'handrail at castle': v => v === true, 'after win': v => v[0] === 'play' && v[1] === 'hub', 'saved after reload': v => v === 7,
+  hazards: v => v.lava[0] < 6 && v.spinner < 6 && v.fell[0] < 6 && v.touch < 6 && v.stomp[1] < v.stomp[0], sparks: v => v === 7, 'boss entered': v => v === 'boss',
+  fight: v => v.bossHp === 0, finish: v => v === 8, mode: v => v === 'win', 'painting hype': v => v === 'hype', 'tokens hype': v => v.count >= 67 && !v.missed && v.sparks === 8, checkpoint: v => v.z < -130 && v.boss === 'idle' && v.hp === 6,
+  'bounce off': v => v.hp === 3 && v.up, 'sam hurts': v => v < 6, 'sam fight': v => v.bossHp === 0 && v.rail === 1 && v.sparks === 8, 'handrail at castle': v => v === true, 'after win': v => v[0] === 'play' && v[1] === 'hub', 'saved after reload': v => v === 8,
   moves: v => v.jump.h > 2 && v.triple.h > 4.5 && v.long.d > 9 && v.flip.h > 4 && v.pound.modes.includes('pound') && v.dive.modes.includes('dive'),
 };
 const log = (n, v) => { const ok = want[n](v); if (!ok) bad.push(n + ': ' + JSON.stringify(v)); console.log(ok ? 'ok  ' : 'FAIL', n, JSON.stringify(v)); };

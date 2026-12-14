@@ -24,7 +24,7 @@ Only one man can run, jump and ground pound his way through three worlds to stop
 
 | | |
 |---|---|
-| ![Grassy hills with a tiered mountain](media/hills.png) | **Gradient Descent Hills**<br>The Spark is at the top, so this is technically gradient *ascent*. Please don't tell the hill. Watch out for local minimums. They're cozy. That's how they get you. |
+| ![Grassy hills with a tiered mountain](media/hills.png) | **Gradient Descent Hills**<br>The Spark is at the top, so this is technically gradient *ascent*. Please don't tell the hill. Watch out for local minimums. They're cozy. That's how they get you. Follow the dirt paths out to a foot race with Sam, the Local Maximum, a data lake and a random forest. |
 | ![Server racks rising out of lava](media/foundry.png) | **The GPU Foundry**<br>Floor temperature: yes. Home to a whole country of geniuses, not one of whom built a handrail. |
 | ![Floating islands and clouds](media/clouds.png) | **Cloud Compute**<br>It's just someone else's sky. Some platforms are preemptible and will be reclaimed shortly after you stand on them. |
 | ![A giant angry paperclip in an arena](media/boss.png) | **The Paperclip Maximizer**<br>It had one goal. You are in the way of it. |
@@ -85,7 +85,7 @@ Volume and camera speed are in the pause menu.
 6... 7.
 
 **That isn't an answer.**
-There are 7 Sparks. 6 open the door. Each world gives you a Spark for 67 tokens. It's load-bearing.
+It started as 7 Sparks, and the door still takes 6: two from each world. Each world gives you a Spark for 67 tokens. It's load-bearing.
 
 **Does it run on my phone?**
 It does now. Turn it sideways. Dario insisted on a thumbstick.

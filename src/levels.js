@@ -1,11 +1,13 @@
 // Level layouts. Box coords: x/z = centre, y = TOP surface. Single jump clears ~2.4 up and ~7 across.
 import * as THREE from 'three';
 import { chipMaps } from './maps-chip.js';
+import { bigHills, hillsHeight, hillsPaint } from './maps-hills.js';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// sparks: { the id it is saved under: its name }. `tokens` comes at 67 tokens, `more` at 167. Any two from a world count towards the big door.
 export const WORLDS = {
-  hills: { name: 'Gradient Descent Hills', sparks: ['Race to the Top', '67 Tokens in the Hills'] },
-  foundry: { name: 'The GPU Foundry', sparks: ['Geniuses in the Datacenter', '67 Tokens, Extra Crispy'] },
-  clouds: { name: 'Cloud Compute', sparks: ['Scaling the Sky', '67 Tokens in the Cloud'] },
+  hills: { name: 'Gradient Descent Hills', hint: 'It got bigger. Five Sparks now. Follow the dirt paths.', sparks: { top: 'Race to the Top', race: 'Outrun Sam', max: 'The Local Maximum', tokens: '67 Tokens in the Hills', more: '167 Tokens in the Hills' } },
+  foundry: { name: 'The GPU Foundry', sparks: { top: 'Geniuses in the Datacenter', tokens: '67 Tokens, Extra Crispy' } },
+  clouds: { name: 'Cloud Compute', sparks: { top: 'Scaling the Sky', tokens: '67 Tokens in the Cloud' } },
   hype: { name: 'The Hype Cycle', bonus: 'rail', hint: 'Ride the curve. Meet whoever is at the end of it.' }, // opens after the boss; holds no Sparks. bonus: the save entry that marks it finished
   gala: { name: 'Attention Is All You Need', bonus: 'gala', hint: 'Stay in the spotlight. Somebody is waiting at the top.' }, // opens with Chip's 3 diary pages
   mars: { name: 'Mars', bonus: 'chip', hint: 'Lower gravity, higher stakes' }, // opens after the dance
@@ -32,7 +34,7 @@ export const LEVELS = {
       L.sign(5, 38, 'WELCOME!  Move: {WASD or left stick|left thumb}. {Jump: Space or ✕|Look: drag on the right}.  Jump again as you land for a double, then a triple.');
       L.sign(-5, 24, 'Run + crouch{ (Shift or R2)|, then slide to} {+ |}jump = LONG JUMP.  Stand still + crouch + jump = BACKFLIP.');
       L.sign(5, 10, 'In the air: crouch = GROUND POUND.  Against a wall: jump = WALL KICK.  Reverse direction + jump = SIDE FLIP.  {F, click or □ = PUNCH, or DIVE in the air|Punch in the air = DIVE}.');
-      L.sign(-5, -6, 'Jump into a painting to enter its world. Each one hides 2 Sparks. 6 Sparks open the big door. The 7th? Well. 6... 7.');
+      L.sign(-5, -6, 'Jump into a painting to enter its world. They hide Sparks. 2 from each world open the big door. The 7th? Well. 6... 7.');
       L.sign(11, -32, L.trained ? 'Training complete! It has learned everything there is to know about hype. Jump in.' : 'This painting is still training. It finishes once the paperclip is dealt with, or after several billion dollars.');
       if (L.hasRail) { L.rail(5.6, 0, 32); L.sign(7.5, 33, 'HANDRAIL (1).  Load-bearing emotionally. Please do not lean.'); }
       L.chipSigns();
@@ -42,8 +44,8 @@ export const LEVELS = {
     },
   },
   hills: {
-    song: 'hills', sky: ['#3f9df0', '#d9f4ff'], spawn: [0, 0, 46], yaw: 0, bound: 68, killY: -30, ground: 'grass',
-    height: (x, z) => { const r = Math.hypot(x, z); const m = smooth(19, 34, r); return m * (2.6 * Math.sin(x * .13 + 1) * Math.cos(z * .12) + 1.2 * Math.sin(z * .21 + x * .07)) * (1 - smooth(5, 0, Math.hypot(x, z - 46)) ) + smooth(52, 72, r) * 9; },
+    song: 'hills', sky: ['#3f9df0', '#d9f4ff'], spawn: [0, 0, 46], yaw: 0, bound: 168, killY: -30, ground: 'grass', size: 400, seg: 240, fog: [110, 320], paint: hillsPaint,
+    height: hillsHeight,
     build(L) {
       const T = { tex: 'dirt', cap: 'grass' };
       L.box(0, 4, 0, 28, 9, 28, T); L.box(0, 8, 0, 20, 4, 20, T); L.box(0, 12, 0, 12, 4, 12, T); L.box(0, 16, 0, 5, 4, 5, { tex: 'stone' });
@@ -63,6 +65,7 @@ export const LEVELS = {
       L.npc('chip', -7, 42, ['chip-yard', 'chip-fans'], 'wave', { yaw: 1, r: 3, bye: ['chip-bye'] });
       L.hatch(-34, 22, 'minimum');
       L.portal(0, 52);
+      bigHills(L); L.far(95);
     },
   },
   foundry: {

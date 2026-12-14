@@ -11,7 +11,7 @@
 
 ## Commands
 - `npm run build` after every edit in `src/`
-- `npm test` before saying you are done. It builds, then a bot plays the whole game (about 6 minutes), including on a pretend phone. It must print `PASSED` twice, `story ok` once and `touch controls ok` once.
+- `npm test` before saying you are done. It builds, then a bot plays the whole game (about 6 minutes), including on a pretend phone. It must print `PASSED` twice, `hills ok` once, `story ok` once and `touch controls ok` once.
 - If the test browser cannot start in your sandbox, do not keep retrying. Say the tests have not run. `local-ai.sh` runs them when the session ends.
 - `npm install` only if `node_modules` is missing
 
@@ -24,6 +24,9 @@
 | Other movement, wall kick, dive, landing | `src/main.js` | `function stepPlayer` |
 | Enemies, tokens, hazards | `src/main.js` | `function stepThings` |
 | Boss | `src/main.js` | `function stepBoss` |
+| The big part of Gradient Descent Hills: districts, paths, signs | `src/maps-hills.js` | `bigHills`, `hillsHeight`, `hillsPaint` |
+| The race against Sam, groves of trees, water | `src/missions.js` | `race(`, `grove(`, `water(` |
+| Which Sparks a world has, and their names | `src/levels.js` | `WORLDS` |
 | Chip story maps: 3 secret maps, gala, Mars | `src/maps-chip.js` | `minimum:` `tower:` `storage:` `gala:` `mars:` |
 | Cutscenes, captions, diary, garden ending | `src/chip.js` | `st.talk`, `dance(`, `function rescue`, `table(` |
 | Wind, spotlight platforms, cracked hearts | `src/chip.js` | `wind(` `flap(` `hatch(` |
@@ -45,14 +48,14 @@
 ## Level rules
 - `L.box(x, y, z, width, height, depth, options)`: `x` and `z` are the centre, `y` is the **top surface**. Forward is **negative z**.
 - A normal jump clears 2.4 up and about 7 across. Keep required hops under 2 up and 4.5 across, edge to edge.
-- Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way. `hype` is a bonus world: 67 tokens, no Spark, its prize is the handrail. `gala` and `mars` are bonus worlds too: 67 or more tokens, no Spark.
+- Each world needs at least 67 tokens and one `L.spark` at its end. Sparks are listed in `WORLDS` as `{ id: name }` and saved as `world:id`; never rename an id. The total on screen counts itself. The door needs 2 Sparks from each of the first three worlds, whatever the total, and stays open once the boss is beaten. `hype` is a bonus world: 67 tokens, no Spark, its prize is the handrail. `gala` and `mars` are bonus worlds too: 67 or more tokens, no Spark.
 - Secret maps (`minimum`, `tower`, `storage`) have no token minimum and no Spark. Each needs one `L.page` and one `L.hatch` leading to it. Their tokens are added to the world above.
-- Collected tokens are saved per world in `save.tokens`, by their order in the map. Add new `L.tok` or `L.ring` calls at the end of a map.
+- Collected tokens are saved per world in `save.tokens`, by their order in the map. Add new `L.tok` or `L.ring` calls at the end of a map (for the hills, at the end of `bigHills`).
 - `L.npc(who, x, z, lines, pose, { r, yaw, bye })` puts a talking Sam, Elon or Chip in a map (`src/chip.js`). They wander up to `r` from that spot. Lines are group names (`sam-yard`) or single clips (`elon-yard-2`). Enemies talk through `story.mutter`.
 - Story progress is saved as `save.letters`, `save.gala` and `save.chip`. Saves without them must keep loading.
 - Sign text can differ by device: `{Press Space|Tap Jump}` shows the first part on computers and the second on phones.
 - Useful box options: `tex`, `cap`, `move: t => [dx, dy, dz]`, `fall: true`.
-- If you move a platform on the main path, update its route in `test/routes.mjs`, or in `test/bot.mjs` for the Chip story maps.
+- If you move a platform on the main path, update its route in `test/routes.mjs`, in `test/bot.mjs` for the Chip story maps, or in `test/hills.mjs` for the Local Maximum and the lake.
 
 ## Voice lines
 - Clips are `vo/<group>-<number>.mp3`. `say('hurt')` plays a random `hurt-N`. Groups with no clips stay silent.
