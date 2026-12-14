@@ -49,7 +49,10 @@ const L = (a, b, k) => a + (b - a) * k;
 export function animDario(root, p, t, dt) {
   const u = root.userData, k = 1 - Math.exp(-18 * dt), sp = Math.hypot(p.vel.x, p.vel.z), ph = p.runPhase;
   let aL = 0, aR = 0, zL = .25, zR = -.25, lL = 0, lR = 0, lean = 0, by = 0, sq = 1, spin = 0, headX = 0;
-  if (p.celebrate > 0) { // the 6-7 hands: palms up, weighing two options
+  if (p.pose === 'sit') { lL = lR = -1.45; aL = aR = -.7; by = -.06; u.head.rotation.z *= .85; } // poses are for cutscenes
+  else if (p.pose === 'offer') { aR = -1.5; zR = .1; u.head.rotation.z *= .85; }
+  else if (p.pose === 'wow') { aL = aR = -.9; zL = -.35; zR = .35; by = Math.abs(Math.sin(t * 6)) * .03; headX = -.1; u.head.rotation.z = .12; }
+  else if (p.celebrate > 0 || p.pose === 'dance') { // the 6-7 hands: palms up, weighing two options
     const w = Math.sin(t * 9) * .38; aL = -1.35 + w; aR = -1.35 - w; zL = .3; zR = -.3; by = Math.abs(Math.sin(t * 9)) * .04; u.head.rotation.z = Math.sin(t * 9) * .12;
   } else {
     u.head.rotation.z *= .85;
@@ -59,6 +62,7 @@ export function animDario(root, p, t, dt) {
       else { const b = Math.sin(t * 2.4); sq = 1 + b * .012; aL = aR = b * .05; headX = Math.sin(t * .8) * .05; }
     } else if (p.mode === 'pound') { sq = .8; lL = lR = -1.3; aL = aR = -2.5; spin = p.poundT < .22 ? p.poundT / .22 * Math.PI * 2 : 0; }
     else if (p.mode === 'dive') { lean = 1.45; aL = aR = -3; lL = lR = .2; zL = zR = 0; }
+    else if (p.mode === 'wind') { const b = Math.sin(t * 7) * .15; aL = aR = -.2; zL = 1.5 + b; zR = -1.5 - b; lL = .3 + b; lR = -.3 - b; lean = .15; headX = -.3; }
     else if (p.mode === 'long') { lean = 1.0; aL = aR = -2.8; lL = .5; lR = .9; }
     else if (p.mode === 'triple' || p.mode === 'flip') { spin = Math.min(1, p.airT / .62) * Math.PI * 2 * (p.mode === 'flip' ? -1 : 1); lL = lR = -.9; aL = aR = -.8; }
     else { const up = p.vel.y > 0; aL = up ? -2.7 : -1.2; aR = up ? .5 : -1.2; zL = up ? .2 : 1; zR = up ? -.3 : -1; lL = up ? -.8 : .25; lR = up ? .5 : -.25; }

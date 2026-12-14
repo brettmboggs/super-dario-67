@@ -1,10 +1,14 @@
 // Level layouts. Box coords: x/z = centre, y = TOP surface. Single jump clears ~2.4 up and ~7 across.
 import * as THREE from 'three';
+import { chipMaps } from './maps-chip.js';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const WORLDS = {
   hills: { name: 'Gradient Descent Hills', sparks: ['Race to the Top', '67 Tokens in the Hills'] },
   foundry: { name: 'The GPU Foundry', sparks: ['Geniuses in the Datacenter', '67 Tokens, Extra Crispy'] },
   clouds: { name: 'Cloud Compute', sparks: ['Scaling the Sky', '67 Tokens in the Cloud'] },
+  hype: { name: 'The Hype Cycle', bonus: 'rail', hint: 'Ride the curve. Meet whoever is at the end of it.' }, // opens after the boss; holds no Sparks. bonus: the save entry that marks it finished
+  gala: { name: 'Attention Is All You Need', bonus: 'gala', hint: 'Stay in the spotlight. Somebody is waiting at the top.' }, // opens with Chip's 3 diary pages
+  mars: { name: 'Mars', bonus: 'chip', hint: 'Lower gravity, higher stakes' }, // opens after the dance
 };
 export const LEVELS = {
   hub: {
@@ -24,11 +28,14 @@ export const LEVELS = {
       L.painting('hills', -15.9, 5, -14, Math.PI / 2); L.painting('foundry', 15.9, 5, -14, -Math.PI / 2); L.painting('clouds', -15.9, 5, -28, Math.PI / 2);
       L.painting('soon', 15.9, 5, -28, -Math.PI / 2);
       L.bossDoor(0, 0, -41);
-      L.sign(5, 38, 'WELCOME!  Move: WASD or left stick. Jump: Space or ✕.  Jump again as you land for a double, then a triple.');
-      L.sign(-5, 24, 'Run + crouch (Shift or R2) + jump = LONG JUMP.  Stand still + crouch + jump = BACKFLIP.');
-      L.sign(5, 10, 'In the air: crouch = GROUND POUND.  Against a wall: jump = WALL KICK.  Reverse direction + jump = SIDE FLIP.  F, click or □ = PUNCH, or DIVE in the air.');
+      L.painting('gala', -10.2, 5, 1.4, 0); L.painting('mars', 10.2, 5, 1.4, 0);
+      L.sign(5, 38, 'WELCOME!  Move: {WASD or left stick|left thumb}. {Jump: Space or ✕|Look: drag on the right}.  Jump again as you land for a double, then a triple.');
+      L.sign(-5, 24, 'Run + crouch{ (Shift or R2)|, then slide to} {+ |}jump = LONG JUMP.  Stand still + crouch + jump = BACKFLIP.');
+      L.sign(5, 10, 'In the air: crouch = GROUND POUND.  Against a wall: jump = WALL KICK.  Reverse direction + jump = SIDE FLIP.  {F, click or □ = PUNCH, or DIVE in the air|Punch in the air = DIVE}.');
       L.sign(-5, -6, 'Jump into a painting to enter its world. Each one hides 2 Sparks. 6 Sparks open the big door. The 7th? Well. 6... 7.');
-      L.sign(11, -32, 'This painting is still training. Please check back after several billion dollars.');
+      L.sign(11, -32, L.trained ? 'Training complete! It has learned everything there is to know about hype. Jump in.' : 'This painting is still training. It finishes once the paperclip is dealt with, or after several billion dollars.');
+      if (L.hasRail) { L.rail(5.6, 0, 32); L.sign(7.5, 33, 'HANDRAIL (1).  Load-bearing emotionally. Please do not lean.'); }
+      L.chipSigns();
       L.bounce(30, 12, 0, 30); L.box(26, 12, -2, 5, 1, 5, { tex: 'stone' });
       L.sign(27, -3, 'You found the secret ledge! Reward: this sign. The real treasure was the scaling we did along the way.', 12);
       for (const [x, z] of [[-14, 20], [14, 24], [-24, 30], [25, 34], [-30, 8], [-34, -14], [34, -20], [-12, 46], [13, 48], [-30, -34], [31, -38]]) L.tree(x, z);
@@ -51,8 +58,9 @@ export const LEVELS = {
       for (const [x, z] of [[-22, 38], [22, 42], [44, 2], [-46, 4], [18, -44], [-16, -46], [46, -22], [-48, -18], [40, 34], [-40, 38], [-26, -12], [26, 4]]) L.tree(x, z);
       L.sign(4, 41, 'RACE TO THE TOP!  A Spark is waiting on the summit. Technically this is gradient ASCENT. Don\'t tell the hill.');
       L.sign(-7, 29, 'HYPE ZONE.  If his head starts inflating, step aside. Bop him once he runs out of breath.');
-      L.sign(-34, 28, 'You are in a LOCAL MINIMUM. Cozy, right? That\'s how it gets you.');
+      L.sign(-34, 28, 'You are in a LOCAL MINIMUM. Cozy, right? That\'s how it gets you.  The heart sounds hollow. A GROUND POUND might crack it.');
       L.sign(-16, 8, 'LEARNING RATE: TOO HIGH.  Step on pad for details.');
+      L.hatch(-34, 22, 'minimum');
       L.portal(0, 52);
     },
   },
@@ -79,6 +87,7 @@ export const LEVELS = {
       L.sign(4, -2, 'THE GPU FOUNDRY.  Floor temperature: yes.');
       L.sign(-5, -29, 'Cooling fans ahead. Jump the blades. OSHA has been notified.');
       L.sign(5, -70, 'A whole country of geniuses lives in this datacenter. Not one of them built a handrail.');
+      L.hatch(30, -33, 'tower'); L.sign(33.6, -36.6, 'COOLING ACCESS.  Cracked heart, do not ground pound. (It is fine. Everyone does.)');
       L.portal(-4.3, 3.6);
     },
   },
@@ -105,6 +114,40 @@ export const LEVELS = {
       L.sign(4, -3, 'CLOUD COMPUTE.  It\'s just someone else\'s sky.  Bounce on the striped pad to go up.');
       L.sign(26.5, -22, 'PREEMPTIBLE INSTANCES AHEAD.  They will be reclaimed shortly after you stand on them.');
       L.sign(20, -47, 'The white ghosts are HALLUCINATIONS. They look very confident. Jump on them anyway.');
+      L.hatch(18.5, 0, 'storage'); L.sign(20.9, -2.5, 'COLD STORAGE BELOW.  For hearts that are cracked, and data nobody has opened since 2019. Ground pound to enter.');
+      L.portal(-4.3, 3.6);
+    },
+  },
+  // The path IS the hype curve: up the bubbles, over the peak, down into the trough, slowly back up to the plateau.
+  hype: {
+    song: 'hype', sky: ['#159c9c', '#fff0c8'], spawn: [0, 0, 2], yaw: 0, killY: -26,
+    build(L) {
+      const G = { tex: 'dirt', cap: 'grass' }, S = { tex: 'stone' }, D = { tex: 'stone', color: 0x8f93a8 };
+      // 1: trigger
+      L.box(0, 0, 0, 12, 4, 12, G); L.ring(0, 0, 4, 8); L.box(0, 1, -9.5, 4, 2, 4, G); L.tok(0, -9.5);
+      L.bubble(0, 1.6, -16, 5.5); L.box(0, 7, -24, 8, 3, 6, G); L.sqRing(0, -24, 2.2, 8);
+      // 2: inflated expectations
+      L.bubble(5, 7.6, -31, 5.4); L.bubble(-2, 12.6, -36.5, 5.6);
+      for (const [x, y, z] of [[0, 4.5, -16], [0, 7.5, -16], [5, 10.5, -31], [5, 13.5, -31], [-2, 15.5, -36.5], [-2, 18.5, -36.5]]) L.token(x, y, z);
+      L.box(0, 18, -52, 22, 3, 20, { tex: 'tile', cap: 'grass' }); L.ring(0, -52, 7, 12); L.ring(0, -52, 2.5, 6); L.sam(-5.5, -54, 4); L.sam(5.5, -54, 4); L.check(0, -44.5);
+      // 3: the drop, and the trough
+      for (let i = 0; i < 6; i++) L.token(0, 18.2 - i * i * .62, -63.5 - i * 1.5);
+      L.box(0, -4, -80, 20, 4, 26, D); L.ring(0, -80, 6, 10); L.ghost(-5, -2.2, -86); L.ghost(5, -2.2, -78); L.check(-3, -74);
+      for (const [x, z, c] of [[-8, -70, 0xd86a7a], [8, -73, 0x6ab0c8], [-8, -84, 0xd9b25a], [8.2, -88, 0x9a86d0]]) L.flat(x, z, c);
+      // 4: enlightenment. Each lamp lights when you reach it.
+      const lamps = [L.box(0, -2.6, -98, 5, 5, 5, S), L.box(3, -1.2, -105.5, 4, 5, 4, S), L.box(0, .2, -113, 4, 1, 4, { tex: 'warn', move: t => [Math.sin(t * .8) * 3, 0, 0] }), L.box(-3, 1.6, -120.5, 4, 5, 4, S), L.box(0, 3, -127.5, 5, 5, 5, S)];
+      for (const b of lamps) { L.lamp(b); if (!b.o.move) L.tok(b.x, b.z); }
+      // 5: the plateau
+      L.box(0, 4.4, -147, 32, 5, 32, { tex: 'tile' }); L.sqRing(0, -147, 14, 16); L.check(0, -133.5); L.bigSam(0, -152);
+      L.curve([[-34, -2, 6], [-34, 1, -12], [-34, 14, -36], [-34, 25, -52], [-34, 12, -66], [-34, -2, -80], [-34, 0, -98], [-34, 6, -122], [-34, 9, -147], [-34, 9.5, -170]]);
+      L.mood(z => smooth(-64, -72, z) * smooth(-112, -94, z));
+      for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 50 + (i * 37 % 46); L.puff(Math.cos(a) * r, -18 + (i * 13 % 40), -75 + Math.sin(a) * r * 1.6, 3 + i % 4); }
+      L.sign(4, -3, 'THE HYPE CYCLE.  Bubbles rise while you stand on them. They pop when they get carried away. Jump off before that, or enjoy the bounce.');
+      L.sign(3, -23, 'You have raised a Series A! Nobody has asked what it does yet.');
+      L.sign(7, -45, 'PEAK OF INFLATED EXPECTATIONS.  Lovely view. The only way forward is off the edge. Don\'t worry, the ground is very disappointing.');
+      L.sign(4, -71, 'TROUGH OF DISILLUSIONMENT.  Everyone left. Help yourself to the balloons.');
+      L.sign(-5, -90, 'SLOPE OF ENLIGHTENMENT.  No bubbles here. Just regular steps that stay where you put them.');
+      L.sign(5, -133.5, 'PLATEAU OF PRODUCTIVITY.  Population: one very enthusiastic man and a lot of helium.');
       L.portal(-4.3, 3.6);
     },
   },
@@ -117,4 +160,5 @@ export const LEVELS = {
       L.boss();
     },
   },
+  ...chipMaps, // src/maps-chip.js
 };

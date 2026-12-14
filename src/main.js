@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { tex, mat, boxGeo, canvasTex } from './tex.js';
-import { initAudio, sfx, playSong, toggleMute, say, said } from './audio.js';
+import { initAudio, sfx, playSong, toggleMute, setVolume, sleepAudio, muted, say, said } from './audio.js';
+import { touch, setTouch, setupTouch, showTouch, readTouch } from './touch.js';
 import { makeDario, animDario, lookAt } from './dario.js';
 import { makeSam, animSam } from './sam.js';
 import { LEVELS, WORLDS } from './levels.js';
+import { makeStory, chipArt, SECRETS } from './chip.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2;
@@ -13,14 +15,27 @@ const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 500);
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+let sharp = 2; // highest pixel ratio we draw at
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); renderer.setSize(innerWidth, innerHeight, false); const a = camera.aspect = innerWidth / innerHeight; camera.fov = Math.max(58, Math.atan(.466 / a) * 360 / Math.PI); camera.updateProjectionMatrix(); } // tall screens get a wider view so the sides stay visible
 addEventListener('resize', resize); resize();
+// Slow phones: draw fewer pixels until it runs well. If that does not help, the pixels were not the problem, so put them back.
+let slowT = 0, slowN = 0, before = 0, tuned = false;
+function tune(dt) {
+  if (tuned || !touch.on || mode !== 'play') { slowT = slowN = 0; return; } slowT += dt; slowN++; if (slowT < 2) return; const avg = slowT / slowN; slowT = slowN = 0;
+  if (before && avg > before * .93) { sharp += .25; tuned = true; resize(); } else if (avg > .022 && Math.min(devicePixelRatio, sharp) > 1) { before = avg; sharp = Math.min(devicePixelRatio, sharp) - .25; resize(); } else before = 0;
+}
 
 // ---------- save ----------
 const KEY = 'super-dario-67';
 let save = { sparks: {} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.sparks) save = s; } catch {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
+// Settings live apart from the save, so "Erase save" keeps them.
+const PREFS = { vol: 1, cam: 1 };
+try { const s = JSON.parse(localStorage.getItem(KEY + '-settings')); for (const k in PREFS) if (s?.[k] >= 0 && s[k] <= 2) PREFS[k] = s[k]; } catch {}
+function showPrefs() { $('vol').value = PREFS.vol * 100; $('cams').value = PREFS.cam * 100; $('volv').textContent = muted ? 'Muted' : Math.round(PREFS.vol * 100) + '%'; $('camsv').textContent = Math.round(PREFS.cam * 100) + '%'; }
+function setPref(k, v) { PREFS[k] = v / 100; if (k === 'vol') { if (muted) toggleMute(); setVolume(PREFS.vol); } showPrefs(); try { localStorage.setItem(KEY + '-settings', JSON.stringify(PREFS)); } catch {} }
+$('vol').oninput = e => setPref('vol', e.target.value); $('vol').onchange = () => sfx.token(); $('cams').oninput = e => setPref('cam', e.target.value); setVolume(PREFS.vol); showPrefs();
 const sparkCount = () => Object.keys(save.sparks).length;
 
 // ---------- input ----------
@@ -33,15 +48,18 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') jumpQ = true;
   if (/^(Shift|Control)|^KeyC$/.test(e.code)) crouchQ = true;
   if (e.code === 'KeyF') punchQ = true;
-  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyM') { toggleMute(); showPrefs(); }
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
 });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play' && !input.bot) togglePause(); });
-$('c').addEventListener('mousedown', () => { dragging = true; if (mode === 'play') { if (document.pointerLockElement) punchQ = true; else lockMouse(); } });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play' && !input.bot && !touch.on) togglePause(); });
+document.addEventListener('visibilitychange', () => { if (!touch.on) return; sleepAudio(document.hidden); if (document.hidden && mode === 'play') togglePause(); }); // phones: another app or a locked screen
+$('c').addEventListener('mousedown', () => { if (touch.on) return; dragging = true; if (mode === 'play') { if (document.pointerLockElement) punchQ = true; else lockMouse(); } });
 addEventListener('mouseup', () => dragging = false);
 addEventListener('mousemove', e => { if (document.pointerLockElement || dragging) { mdx += e.movementX; mdy += e.movementY; } });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play' && !usingPad) togglePause(); });
-const lockMouse = () => { try { $('c').requestPointerLock()?.catch?.(() => {}); } catch {} };
+const lockMouse = () => { if (touch.on) return fillScreen(); try { $('c').requestPointerLock()?.catch?.(() => {}); } catch {} };
+// Android can hide the browser bars and turn sideways by itself. iPhones cannot, and iPads leave full screen when you swipe down.
+const fillScreen = () => { if (screen.orientation?.lock && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {}); };
 let usingPad = false;
 function pollInput() {
   const k = c => keys.has(c) ? 1 : 0;
@@ -53,7 +71,7 @@ function pollInput() {
   if (pad) {
     const dz = v => Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84, b = pad.buttons.map(q => q.pressed || q.value > .4);
     const px = dz(pad.axes[0]) + (b[15] ? 1 : 0) - (b[14] ? 1 : 0), py = -dz(pad.axes[1]) + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
-    if (px || py || b.some(Boolean)) usingPad = true;
+    if (px || py || b.some(Boolean)) { usingPad = true; setTouch(false); }
     x += px; y += py; cx += dz(pad.axes[2]) * .045 * frameScale; cy += dz(pad.axes[3]) * .032 * frameScale;
     if (b[2] && !padPrev[2]) pp = true; const C = [6, 7]; jump ||= b[0]; crouch ||= C.some(i => b[i]);
     if (b[0] && !padPrev[0]) { jp = true; if (mode === 'title') startGame(); else if (mode === 'pause') togglePause(); else if (mode === 'win') $('again').click(); if (mode !== 'play') jp = false; }
@@ -61,9 +79,11 @@ function pollInput() {
     if (b[9] && !padPrev[9]) { if (mode === 'title') startGame(); else togglePause(); }
     padPrev = b;
   }
-  if (keys.size) usingPad = false;
+  if (keys.size || touch.on) usingPad = false;
+  showTouch(mode === 'play', player.grounded);
+  if (touch.on) { const t = readTouch(frameScale); x += t.x; y += t.y; cx += t.lookX * .0065; cy += t.lookY * .0045; jump ||= t.jump; crouch ||= t.crouch; jp ||= t.jumpP; cp ||= t.crouchP; pp ||= t.punchP; }
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-  Object.assign(input, { x, y, jump, crouch, jumpP: jp, crouchP: cp, punchP: pp, camX: cx, camY: cy });
+  Object.assign(input, { x, y, jump, crouch, jumpP: jp, crouchP: cp, punchP: pp, camX: cx * PREFS.cam, camY: cy * PREFS.cam });
   if (input.bot) Object.assign(input, { jumpP: false, crouchP: false, punchP: false }, input.bot(player));
 }
 
@@ -84,7 +104,7 @@ const ball = (p, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh
 
 class World {
   constructor(id) {
-    this.id = id; this.def = LEVELS[id]; this.scene = new THREE.Scene(); this.solids = []; this.tokens = []; this.signs = []; this.mobs = []; this.sparks = []; this.spinners = []; this.zones = []; this.fx = []; this.anim = []; this.count = 0; this.t = 0;
+    this.id = id; this.def = LEVELS[id]; this.scene = new THREE.Scene(); this.solids = []; this.tokens = []; this.signs = []; this.mobs = []; this.sparks = []; this.spinners = []; this.zones = []; this.fx = []; this.anim = []; this.bubbles = []; this.checks = []; this.winds = []; this.lit = []; this.count = 0; this.t = 0;
     const d = this.def, s = this.scene;
     s.background = canvasTex(4, 256, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, d.sky[0]); q.addColorStop(1, d.sky[1]); g.fillStyle = q; g.fillRect(0, 0, w, h); });
     s.fog = new THREE.Fog(d.sky[1], 70, 210);
@@ -153,19 +173,55 @@ class World {
   bug(x, z, r) { this.mob('bug', x, this.topAt(x, z).y, z, r); }
   sam(x, z, r) { this.mob('sam', x, this.topAt(x, z).y, z, r); }
   ghost(x, y, z) { this.mob('ghost', x, y - 1.3, z, 3); }
+  get trained() { return !!save.sparks['boss:top']; }
+  get hasRail() { return !!save.rail; }
+  // ----- The Hype Cycle -----
+  bubble(x, y, z, rise) { // rises and swells while you stand on it, then pops and throws you a hop
+    const s = this.box(x, y, z, 3.4, .5, 3.4, { bubble: rise }); s.g.children[0].visible = false; s.oy = y; s.load = 0; s.gone = 0;
+    const m = lam(0xff8fb0, { transparent: true, opacity: .78, emissive: 0x551428 }), pad = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.7, .3, 28), mat('warn', 0xffd0dc)); pad.position.y = .1; pad.castShadow = pad.receiveShadow = true; s.g.add(pad);
+    s.skin = ball(s.g, m, 0, -1.3, 0, 1.4); s.skin.geometry = new THREE.SphereGeometry(1, 40, 28); s.glint = ball(s.g, lam(0xffffff, { emissive: 0x888888 }), -.6, -.8, .95, .22, .3, .12); this.bubbles.push(s);
+  }
+  flat(x, z, color) { const y = this.topAt(x, z).y, m = lam(color); ball(this.scene, m, x, y + .12, z, 1.3, .16, 1); ball(this.scene, m, x + .7, y + .22, z + .3, .6, .2, .5); const s = new THREE.Mesh(new THREE.TorusGeometry(.9, .03, 6, 20, 4), lam(0xf4efe2)); s.rotation.x = Math.PI / 2; s.position.set(x - 1.4, y + .04, z + .6); this.scene.add(s); }
+  lamp(s) {
+    const g = new THREE.Group(), glow = lam(0x6d7288, { emissive: 0 }); g.position.set(s.w / 2 - .5, s.h / 2, -s.d / 2 + .5); s.g.add(g); const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 2), mat('metal')); p.position.y = 1; p.castShadow = true; g.add(p); const b = ball(g, glow, 0, 2.3, 0, .36, .42, .36); let on = 0;
+    this.anim.push((t, dt) => { if (!on && player.ground === s) { on = .01; sfx.lamp(); this.burst(b.getWorldPosition(V(0, 0, 0)), 0xffe27a, 8, 3); } if (on) { on = Math.min(1, on + dt * 3); glow.color.setHex(0xffe89a); glow.emissive.setRGB(on, on * .72, on * .2); b.scale.setScalar(.36 + Math.sin(on * Math.PI) * .25); } });
+  }
+  check(x, z) { // checkpoint: where you restart when you run out of health
+    const y = this.topAt(x, z).y, g = new THREE.Group(); g.position.set(x - 2, y, z); const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 2.6), gold); p.position.y = 1.3; p.castShadow = true; g.add(p);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .7), lam(0x9aa0b5, { side: 2 })); f.position.set(.62, .5, 0); g.add(f); this.scene.add(g); this.checks.push({ p: [x, y, z], f, y, on: false });
+    this.anim.push((t, dt) => { if (this.checks.find(c => c.f === f).on) { f.position.y += (2.2 - f.position.y) * (1 - Math.exp(-6 * dt)); f.rotation.y = Math.sin(t * 3) * .2; } });
+  }
+  curve(pts) { // the chart in the sky, with a marker showing where you are on it
+    const c = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), line = new THREE.Mesh(new THREE.TubeGeometry(c, 160, .45, 10), new THREE.MeshBasicMaterial({ color: 0xff6a4d })), ax = new THREE.MeshBasicMaterial({ color: 0x1d5a63 }); this.scene.add(line);
+    const z0 = pts[0][2], z1 = pts.at(-1)[2], bar = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ax); m.position.set(x, y, z); this.scene.add(m); }; bar(.5, .5, z0 - z1, -34.6, -8, (z0 + z1) / 2); bar(.5, 40, .5, -34.6, 12, z0);
+    const label = (txt, y, z, w = 30) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(1024, 128, (g, W, H) => { g.font = '800 84px Ubuntu,Trebuchet MS,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#0f4a52'; g.strokeText(txt, W / 2, H / 2, W - 30); g.fillStyle = '#fff'; g.fillText(txt, W / 2, H / 2, W - 30); }) })); m.position.set(-33.5, y, z); m.rotation.y = .55; this.scene.add(m); };
+    label('EXPECTATIONS', 33, z0 - 4); label('TIME', -11, z1 + 14); label('PEAK', 30, -52, 22); label('TROUGH', -5.5, -82, 22); label('PLATEAU', 14.5, -147, 26);
+    const dot = ball(this.scene, gold, ...pts[0], 2), N = 400, tab = c.getPoints(N); this.anim.push((t, dt, p) => { let i = 0; while (i < N && tab[i].z > p.pos.z) i++; dot.position.lerp(tab[i], 1 - Math.exp(-6 * dt)); dot.scale.setScalar(1.9 + Math.sin(t * 4) * .2); });
+  }
+  mood(fn) { // dims the world as you walk into the trough
+    const hemi = this.scene.children.find(o => o.isHemisphereLight), h0 = hemi.intensity, s0 = this.sun.intensity, f0 = this.scene.fog.color.clone(), grey = new THREE.Color(0x56607c); let k = 0;
+    this.anim.push((t, dt, p) => { k += (fn(p.pos.z) * clamp((14 - p.pos.y) / 10, 0, 1) - k) * (1 - Math.exp(-3 * dt)); hemi.intensity = h0 * (1 - k * .45); this.sun.intensity = s0 * (1 - k * .7); this.scene.backgroundIntensity = 1 - k * .62; this.scene.fog.color.copy(f0).lerp(grey, k); });
+  }
+  rail(x, y, z, solid = true) { // the only handrail in the game
+    const g = new THREE.Group(); const post = q => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 1.15), gold); m.position.set(0, .57, q); m.castShadow = true; g.add(m); ball(g, gold, 0, 1.2, q, .14); };
+    for (const q of [-1.6, 0, 1.6]) post(q); for (const h of [.6, 1.12]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.07, 3.5, 4, 10), gold); m.rotation.x = Math.PI / 2; m.position.y = h; m.castShadow = true; g.add(m); }
+    if (solid) { const b = this.box(x, y + 1.2, z, .3, 1.2, 3.6); b.g.children[0].visible = false; g.position.y = -.6; b.g.add(g); } else { g.position.set(x, y, z); this.scene.add(g); } return g;
+  }
+  bigSam(x, z) { const g = makeSam(), y = this.topAt(x, z).y; g.position.set(x, y, z); g.scale.setScalar(1.25); this.scene.add(g); this.big = { g, x, y, z, hp: 3, st: 'idle', t: 0, a: 0, size: 1.25, left: 0 }; }
   painting(id, x, y, z, ry) {
+    if (id === 'soon' && this.trained) id = 'hype'; const shut = story.locked(id);
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
     const fr = new THREE.Mesh(new THREE.BoxGeometry(7, 7, .5), gold); fr.castShadow = true; g.add(fr);
-    const geo = new THREE.PlaneGeometry(6, 6, 24, 24), pl = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: canvasTex(512, 512, art[id]), emissive: 0x333333 })); pl.position.z = .32; g.add(pl); this.scene.add(g);
-    if (id === 'soon') return;
+    const geo = new THREE.PlaneGeometry(6, 6, 24, 24), pl = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: canvasTex(512, 512, shut ? chipArt.sealed(id === 'gala' ? story.pages() : null) : art[id]), emissive: 0x333333 })); pl.position.z = .32; g.add(pl); this.scene.add(g);
+    if (id === 'soon' || shut) return;
     const base = geo.attributes.position.array.slice(); this.anim.push(t => { const p = geo.attributes.position, near = clamp(1.4 - Math.hypot(player.pos.x - x, player.pos.z - z) / 12, .15, 1); for (let i = 0; i < p.count; i++) { const r = Math.hypot(base[i * 3], base[i * 3 + 1]); p.setZ(i, Math.sin(r * 3.2 - t * 4) * .13 * near * Math.max(0, 1 - r / 4.2)); } p.needsUpdate = true; });
-    const n = [0, 1].map(i => save.sparks[id + ':' + ['top', 'tokens'][i]] ? '✹' : '·').join(' ');
+    const n = WORLDS[id].bonus ? (save[WORLDS[id].bonus] ? '✓' : '') : [0, 1].map(i => save.sparks[id + ':' + ['top', 'tokens'][i]] ? '✹' : '·').join(' ');
     const lab = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshLambertMaterial({ emissive: 0x444444, map: canvasTex(768, 154, (c, w, h) => { c.fillStyle = '#3a2416'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd98a'; c.font = '800 50px Ubuntu,Trebuchet MS,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(WORLDS[id].name + '  ' + n, w / 2, h / 2, w - 40); }) })); lab.position.set(0, 4.3, .1); g.add(lab);
-    const nx = Math.sin(ry); this.zones.push({ test: p => (p.x - x) * nx < 1.5 && Math.abs(p.z - z) < 3 && p.y < 8, go: () => travel(id), p: [x + nx, z] });
+    const nx = Math.sin(ry), nz = Math.cos(ry); this.zones.push({ test: p => { const a = (p.x - x) * nx + (p.z - z) * nz, b = (p.x - x) * nz - (p.z - z) * nx; return a < 1.5 && a > -1 && Math.abs(b) < 3 && p.y < 8; }, go: () => travel(id), p: [x + nx, z + nz] });
   }
-  portal(x, z) { // way home
+  portal(x, z, go = () => travel('hub')) { // way home, or out of a secret map
     const y = this.topAt(x, z).y, r = new THREE.Mesh(new THREE.TorusGeometry(1.3, .18, 10, 32), gold); r.position.set(x, y + 1.5, z); r.castShadow = true; const d = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), new THREE.MeshBasicMaterial({ color: 0x8fe3ff, transparent: true, opacity: .55, side: 2 })); d.position.copy(r.position); this.scene.add(r, d);
-    this.anim.push(t => { d.material.opacity = .45 + Math.sin(t * 3) * .15; }); this.zones.push({ test: p => Math.abs(p.x - x) < 1.1 && Math.abs(p.z - z) < .5 && Math.abs(p.y - y) < 2, go: () => travel('hub') });
+    this.anim.push(t => { d.material.opacity = .45 + Math.sin(t * 3) * .15; }); this.zones.push({ test: p => Math.abs(p.x - x) < 1.1 && Math.abs(p.z - z) < .5 && Math.abs(p.y - y) < 2, go });
   }
   bossDoor(x, y, z) {
     const open = sparkCount() >= 6;
@@ -187,7 +243,8 @@ const art = {
   hills(g, w) { g.fillStyle = '#8fd8ff'; g.fillRect(0, 0, w, w); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(390, 110, 48, 0, 7); g.fill(); for (const [c, y, a] of [['#4d9c46', 270, 60], ['#63bd52', 340, 48], ['#7fd767', 420, 30]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, w); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 70 + y) * a); g.lineTo(w, w); g.fill(); } g.strokeStyle = '#e2502d'; g.lineWidth = 9; g.setLineDash([22, 14]); g.beginPath(); g.moveTo(60, 200); g.quadraticCurveTo(190, 450, 300, 330); g.quadraticCurveTo(360, 270, 440, 420); g.stroke(); },
   foundry(g, w) { g.fillStyle = '#3a1520'; g.fillRect(0, 0, w, w); g.fillStyle = '#ff6a26'; g.fillRect(0, 400, w, 112); g.fillStyle = '#ffc04a'; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(i * 64, 425 + i % 3 * 24, 34, 8, 0, 0, 7); g.fill(); } for (let i = 0; i < 4; i++) { const x = 40 + i * 118, h = 170 + i % 2 * 80; g.fillStyle = '#1b1f2b'; g.fillRect(x, 420 - h, 88, h); for (let y = 430 - h; y < 400; y += 26) { g.fillStyle = '#3d465c'; g.fillRect(x + 8, y, 72, 17); g.fillStyle = y % 4 < 2 ? '#4ff08c' : '#ffb347'; g.fillRect(x + 62, y + 5, 10, 7); } } },
   clouds(g, w) { const q = g.createLinearGradient(0, 0, 0, w); q.addColorStop(0, '#5a7df0'); q.addColorStop(1, '#ffd9e8'); g.fillStyle = q; g.fillRect(0, 0, w, w); g.fillStyle = '#fff'; for (const [x, y, r] of [[130, 380, 60], [200, 350, 74], [280, 385, 58], [350, 180, 46], [405, 160, 56], [455, 185, 40], [90, 130, 34], [130, 115, 42]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#62bd52'; g.fillRect(160, 270, 110, 22); },
-  soon(g, w) { g.fillStyle = '#d8cfc4'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5000; i++) { g.fillStyle = `hsl(${Math.random() * 360} 30% ${40 + Math.random() * 45}%)`; g.fillRect(Math.random() * w, Math.random() * w, 7, 7); } g.fillStyle = '#2a1636dd'; g.fillRect(0, 200, w, 112); g.fillStyle = '#fff'; g.font = '800 50px Ubuntu,sans-serif'; g.textAlign = 'center'; g.fillText('TRAINING... 6.7%', w / 2, 274); },
+  soon(g, w) { g.fillStyle = '#d8cfc4'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5000; i++) { g.fillStyle = `hsl(${Math.random() * 360} 30% ${40 + Math.random() * 45}%)`; g.fillRect(Math.random() * w, Math.random() * w, 7, 7); } g.fillStyle = '#2a1636dd'; g.fillRect(0, 200, w, 112); g.fillStyle = '#fff'; g.font = '800 50px Ubuntu,sans-serif'; g.textAlign = 'center'; g.fillText(`TRAINING... ${['6.7', 16, 26, 36, 46, 56, 67][Math.min(6, sparkCount())]}%`, w / 2, 274); },
+  hype(g, w) { const q = g.createLinearGradient(0, 0, 0, w); q.addColorStop(0, '#159c9c'); q.addColorStop(1, '#fff0c8'); g.fillStyle = q; g.fillRect(0, 0, w, w); g.strokeStyle = '#ffffff55'; g.lineWidth = 3; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(50, i * 80); g.lineTo(480, i * 80); g.stroke(); } g.strokeStyle = '#0f4a52'; g.lineWidth = 10; g.beginPath(); g.moveTo(50, 40); g.lineTo(50, 460); g.lineTo(480, 460); g.stroke(); g.strokeStyle = '#ff6a4d'; g.lineWidth = 18; g.lineCap = 'round'; g.beginPath(); g.moveTo(64, 440); g.bezierCurveTo(130, 420, 120, 80, 185, 80); g.bezierCurveTo(250, 80, 220, 390, 290, 390); g.bezierCurveTo(360, 390, 360, 250, 470, 240); g.stroke(); for (const [x, y, r] of [[185, 80, 30], [330, 120, 40], [420, 90, 24]]) { g.fillStyle = '#ff8fb0dd'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * .35, y - r * .35, r * .18, 0, 7); g.fill(); } },
 };
 
 // ---------- flow ----------
@@ -195,19 +252,28 @@ let toastT = 0, signText = '';
 function toast(big, small = '', t = 2.6) { $('toast').innerHTML = big + (small ? `<small>${small}</small>` : ''); $('toast').classList.add('on'); toastT = t; }
 function hud() {
   $('hp').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < player.hp ? 'on' : ''}"></i>`).join('');
-  $('cnt').innerHTML = `✹ ${sparkCount()}<small> / 7</small>` + (WORLDS[world.id] ? `<br><span style="color:#ffd25e">●</span> ${world.count}<small> / 67</small>` : '');
-  $('boss').style.display = world.bs && world.bs.hp > 0 ? 'block' : 'none'; if (world.bs) $('boss').querySelector('b').style.width = world.bs.hp / 3 * 100 + '%';
+  $('cnt').innerHTML = `✹ ${sparkCount()}<small> / 7</small>` + (WORLDS[world.id] || SECRETS[world.id] ? `<br><span style="color:#ffd25e">●</span> ${world.count + (stash?.world.count || 0)}<small> / 67</small>` : '');
+  const B = world.bs || (world.big?.st !== 'idle' && world.big) || (world.rk?.st !== 'idle' && world.rk); $('boss').style.display = B && B.hp > 0 ? 'block' : 'none'; if (B) { $('bname').textContent = world.bs ? 'THE PAPERCLIP MAXIMIZER' : world.rk ? 'ELON, FULLY REUSABLE' : 'SAM, AT SCALE'; $('boss').querySelector('b').style.width = B.hp / 3 * 100 + '%'; }
 }
 function load(id) {
-  const from = world?.id; world?.dispose(); world = new World(id); const d = world.def;
-  Object.assign(player, { hp: 6, mode: 'air', grounded: false, celebrate: 0, inv: 0, stun: 0, crouch: false, ground: null, chain: 0, squash: 1 });
-  player.pos.set(...d.spawn); player.vel.set(0, 0, 0); player.yaw = Math.PI; cam.yaw = d.yaw; cam.pitch = .3;
-  if (id === 'hub' && from && from !== 'hub') { const p = { hills: [-9, -14, Math.PI / 2], foundry: [9, -14, -Math.PI / 2], clouds: [-9, -28, Math.PI / 2], boss: [0, -30, 0] }[from]; player.pos.set(p[0], .2, p[1] + (from === 'boss' ? 0 : 3)); player.yaw = p[2]; cam.yaw = 0; }
-  player.safe.copy(player.pos); cam.tgt.copy(player.pos).y += 1.4; cam.cur = cam.dist; playSong(d.song); hud();
+  const from = world?.id; story.stop(); world?.dispose(); stash?.world.dispose(); stash = null; world = new World(id); const d = world.def;
+  arrive(d.spawn, d.yaw);
+  if (id === 'hub' && from && from !== 'hub') { const q = { hills: [-9, -14, Math.PI / 2], foundry: [9, -14, -Math.PI / 2], clouds: [-9, -28, Math.PI / 2], boss: [0, -30, 0], hype: [9, -28, -Math.PI / 2], gala: [-10.2, 5, 0], mars: [10.2, 5, 0] }[from] || [0, 30, 0]; arrive([q[0], .2, q[1] + (from === 'boss' ? 0 : 3)], 0, q[2]); }
+  world.finale?.();
 }
+function arrive(pos, yaw, face = Math.PI) { // put Dario down in the current world and settle the camera
+  Object.assign(player, { hp: 6, mode: 'air', grounded: false, celebrate: 0, inv: 0, stun: 0, crouch: false, ground: null, chain: 0, squash: 1 });
+  player.pos.set(...pos); player.vel.set(0, 0, 0); player.yaw = face; cam.yaw = yaw; cam.pitch = .3;
+  player.safe.copy(player.pos); cam.tgt.copy(player.pos).y += 1.4; cam.cur = cam.dist; playSong(world.def.song); hud();
+}
+// Secret maps: the world you came from waits in `stash`, so its tokens and enemies are as you left them.
+let stash = null;
+function fadeTo(fn) { if (transit > 0) return; transit = 1; sfx.portal(); $('fade').style.opacity = 1; setTimeout(() => { fn(); $('fade').style.opacity = 0; transit = 0; }, 380); }
+function enterSecret(id, s) { fadeTo(() => { story.stop(); stash = { world, p: [s.x, s.y + .1, s.z + 2.6] }; world = new World(id); arrive(world.def.spawn, world.def.yaw); toast(world.def.title, world.def.hint); }); }
+function leaveSecret() { if (!stash) return travel(SECRETS[world.id]?.[0] || 'hub'); fadeTo(() => { story.stop(); const n = world.count, s = stash; world.dispose(); stash = null; world = s.world; world.scene.add(dario); arrive(s.p, world.def.yaw); player.inv = 1.5; if (n) addToken(n); }); }
 function travel(id) {
   if (transit > 0) return; transit = 1; sfx.portal(); $('fade').style.opacity = 1;
-  setTimeout(() => { load(id); $('fade').style.opacity = 0; transit = 0; toast(WORLDS[id]?.name || world.def.title, WORLDS[id] ? 'Find the summit Spark. Collect 67 tokens.' : id === 'boss' ? 'Dodge the slam. Pound it while it\'s dizzy.' : ''); }, 380);
+  setTimeout(() => { load(id); $('fade').style.opacity = 0; transit = 0; toast(WORLDS[id]?.name || world.def.title, WORLDS[id] ? WORLDS[id].hint || 'Find the summit Spark. Collect 67 tokens.' : id === 'boss' ? 'Dodge the slam. Pound it while it\'s dizzy.' : ''); }, 380);
 }
 function startGame() { // say hello first, then drop into the castle grounds
   if (mode !== 'title') return; mode = 'intro'; initAudio(); say('greet'); $('title').style.visibility = 'hidden'; $('say').classList.add('on'); if (!usingPad) lockMouse();
@@ -217,11 +283,11 @@ function enterGame() { mode = 'play'; $('title').style.display = 'none'; $('hud'
 let pauseAt = 0;
 function togglePause() {
   if (performance.now() - pauseAt < 150) return; pauseAt = performance.now();
-  if (mode === 'play') { mode = 'pause'; $('plist').innerHTML = Object.entries(WORLDS).map(([k, w]) => `<b>${w.name}</b><br>` + w.sparks.map((s, i) => (save.sparks[k + ':' + ['top', 'tokens'][i]] ? '✹ ' : '○ ') + s).join('<br>')).join('<br>') + `<br><b>???</b><br>${save.sparks['boss:top'] ? '✹' : '○'} The 7th Spark`; $('leave').style.display = world.id === 'hub' ? 'none' : ''; $('pause').style.display = 'flex'; document.exitPointerLock?.(); }
+  if (mode === 'play') { mode = 'pause'; $('plist').innerHTML = Object.entries(WORLDS).filter(([, w]) => !w.bonus).map(([k, w]) => `<b>${w.name}</b><br>` + w.sparks.map((s, i) => (save.sparks[k + ':' + ['top', 'tokens'][i]] ? '✹ ' : '○ ') + s).join('<br>')).join('<br>') + `<br><b>???</b><br>${save.sparks['boss:top'] ? '✹' : '○'} The 7th Spark` + (save.sparks['boss:top'] ? `<br><b>${WORLDS.hype.name}</b><br>${save.rail ? '✓' : '○'} One (1) handrail` : '') + (story.pages() ? `<br><b>Chip's diary</b><br>${'♥'.repeat(story.pages())}${'♡'.repeat(3 - story.pages())}` + (story.pages() > 2 ? ` · ${save.gala ? '✓' : '○'} The dance · ${save.chip ? '✓' : '○'} Mars` : '') : ''); $('leave').style.display = world.id === 'hub' ? 'none' : ''; $('pause').style.display = 'flex'; document.exitPointerLock?.(); }
   else if (mode === 'pause') { mode = 'play'; $('pause').style.display = 'none'; jumpQ = crouchQ = false; if (!usingPad) lockMouse(); }
 }
-$('start').onclick = () => { usingPad = false; startGame(); }; $('resume').onclick = () => togglePause(); $('leave').onclick = () => { togglePause(); travel('hub'); };
-let sure = 0; $('reset').onclick = () => { if (Date.now() - sure < 4000) { save = { sparks: {} }; persist(); $('reset').textContent = 'Erase save'; sure = 0; togglePause(); travel('hub'); } else { sure = Date.now(); $('reset').textContent = 'Click again to erase everything'; } };
+$('start').onclick = () => { usingPad = false; startGame(); }; $('resume').onclick = () => { sleepAudio(false); togglePause(); }; $('leave').onclick = () => { togglePause(); travel('hub'); };
+let sure = 0; $('reset').onclick = () => { if (Date.now() - sure < 4000) { save = { sparks: {} }; persist(); $('reset').textContent = 'Erase save'; sure = 0; togglePause(); travel('hub'); } else { sure = Date.now(); $('reset').textContent = (touch.on ? 'Tap' : 'Click') + ' again to erase everything'; } };
 $('again').onclick = () => { $('win').style.display = 'none'; mode = 'play'; travel('hub'); if (!usingPad) lockMouse(); };
 function getSpark(id, name) {
   const k = world.id + ':' + id, fresh = !save.sparks[k]; save.sparks[k] = 1; persist(); player.celebrate = 3; player.vel.x = player.vel.z = 0; player.hp = 6; sfx.spark(); hud();
@@ -229,19 +295,29 @@ function getSpark(id, name) {
   if (fresh && sparkCount() === 6) setTimeout(() => world.id !== 'boss' && toast('6 Sparks!', 'The big door in the castle is open'), 3200);
 }
 function hurt(n, fromX, fromZ, up = 8) {
-  if (player.inv > 0 || player.celebrate > 0 || transit) return; player.hp -= n; player.inv = 1.6; sfx.hurt(); say('hurt'); const dx = player.pos.x - fromX, dz = player.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  if (player.inv > 0 || player.celebrate > 0 || transit || story.busy) return; player.hp -= n; player.inv = 1.6; sfx.hurt(); say('hurt'); const dx = player.pos.x - fromX, dz = player.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   player.vel.set(dx / d * 8, up, dz / d * 8); player.stun = .3; player.mode = 'air'; player.grounded = false; hud(); if (player.hp <= 0) die();
 }
-function die() { if (transit) return; transit = 1; sfx.fall(); say('out'); toast('Context window exceeded', 'Starting a fresh one', 1.8); $('fade').style.opacity = 1; setTimeout(() => { transit = 0; if (world.id === 'boss') load('boss'); else { player.hp = 6; player.pos.set(...world.def.spawn); player.vel.set(0, 0, 0); player.safe.copy(player.pos); cam.yaw = world.def.yaw; player.yaw = Math.PI; player.inv = 1; hud(); } $('fade').style.opacity = 0; }, 900); }
+function die() { if (transit) return; transit = 1; sfx.fall(); say('out'); toast('Context window exceeded', 'Starting a fresh one', 1.8); $('fade').style.opacity = 1; setTimeout(() => { transit = 0; if (world.id === 'boss') load('boss'); else { player.hp = 6; player.pos.set(...(world.check || world.def.spawn)); resetBig(); if (world.rk && world.rk.st !== 'won') world.rk.reset(); player.vel.set(0, 0, 0); player.safe.copy(player.pos); cam.yaw = world.def.yaw; player.yaw = Math.PI; player.inv = 1; hud(); } $('fade').style.opacity = 0; }, 900); }
 
 // ---------- simulation ----------
 function stepSolids(dt) {
+  for (const f of world.lit) f();
   for (const s of world.solids) {
     const px = s.x, py = s.y, pz = s.z;
     if (s.o.move) { const m = s.o.move(world.t); s.x = s.ox + m[0]; s.y = s.oy + m[1]; s.z = s.oz + m[2]; }
     if (s.o.fall && s.fallT >= 0) { s.fallT += dt; if (s.fallT < .8) s.x = s.ox + Math.sin(s.fallT * 60) * .05; else s.y -= (s.fallT - .8) * 16 * dt; if (s.fallT > 3.6) { s.fallT = -1; s.x = s.ox; s.y = s.oy; } }
+    if (s.o.bubble) stepBubble(s, dt);
     s.dx = s.x - px; s.dy = s.y - py; s.dz = s.z - pz; if (s.dx || s.dy || s.dz) s.g.position.set(s.x, s.y - s.h / 2, s.z);
   }
+}
+const POP_RED = new THREE.Color(0xff3b30);
+function stepBubble(s, dt) {
+  if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0) { s.on = s.g.visible = true; s.load = 0; s.y = s.oy; } return; }
+  const full = 3.6, riding = player.ground === s && player.grounded; s.load = Math.max(0, s.load + (riding ? dt : -dt * .8)); const k = Math.min(1, s.load / 2.6), late = clamp((s.load - 2.6) / (full - 2.6), 0, 1);
+  if (riding && s.load <= dt * 1.5) sfx.inflate(); s.y = s.oy + s.o.bubble * k * k * (3 - 2 * k);
+  const r = 1.4 + k * 1.1 + late * (.35 + Math.sin(s.load * 50) * .07); s.skin.scale.setScalar(r); s.skin.position.y = .1 - r; s.glint.position.set(-r * .42, .1 - r * .55, r * .78); s.skin.material.color.setHex(0xff8fb0).lerp(POP_RED, late);
+  if (s.load >= full) { s.on = s.g.visible = false; s.gone = 2.2; sfx.pop(); world.burst(V(s.x, s.y - 1, s.z), 0xff8fb0, 18, 8, 1.6); if (riding) { player.vel.y = 15; player.mode = 'triple'; player.airT = 0; player.grounded = false; player.ground = null; player.coyote = 9; } }
 }
 function jump() {
   const p = player, sp = Math.hypot(p.vel.x, p.vel.z); p.buffer = 9; p.coyote = 9;
@@ -255,7 +331,7 @@ let lastDt = 1 / 120;
 function stepPlayer(dt) {
   const p = player, v = p.vel; lastDt = dt; p.inv -= dt; p.stun -= dt; p.coyote += dt; p.buffer += dt; p.wallT += dt; p.chainT += dt; p.airT += dt;
   if (p.ground && p.grounded) { p.pos.x += p.ground.dx; p.pos.y += p.ground.dy; p.pos.z += p.ground.dz; }
-  const free = p.celebrate <= 0 && !transit; if (p.celebrate > 0) { p.celebrate -= dt; p.yaw += angDiff(p.yaw, cam.yaw) * (1 - Math.exp(-8 * dt)); }
+  const free = p.celebrate <= 0 && !transit && !story.busy; if (p.celebrate > 0) { p.celebrate -= dt; p.yaw += angDiff(p.yaw, cam.yaw) * (1 - Math.exp(-8 * dt)); }
   let wx = 0, wz = 0; if (free && p.stun <= 0) { const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); wx = c * input.x - s * input.y; wz = -s * input.x - c * input.y; }
   if (free && input.jumpP) p.buffer = 0; input.jumpP = false;
   if (p.grounded) p.crouch = free && input.crouch;
@@ -265,10 +341,11 @@ function stepPlayer(dt) {
   // horizontal
   if (p.mode === 'pound' && !p.grounded) { p.poundT += dt; v.x = v.z = 0; v.y = p.poundT < .22 ? 0 : -30; }
   else {
-    let max = RUN, acc = p.grounded ? 62 : 26; if (p.grounded && p.crouch) { max = 0; acc = 14; } if ((p.mode === 'long' || p.mode === 'dive') && !p.grounded) { max = 16.5; acc = 9; }
+    let max = RUN, acc = p.grounded ? 62 : 26; if (p.grounded && p.ground?.o.ice) acc = 13; if (p.grounded && p.crouch) { max = 0; acc = 14; } if ((p.mode === 'long' || p.mode === 'dive') && !p.grounded) { max = 16.5; acc = 9; }
     const tx = wx * max, tz = wz * max, dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), a = (wm < .05 && !p.grounded ? acc * .35 : acc) * dt; if (p.stun <= 0 && d > 0) { const k = Math.min(1, a / d); v.x += dx * k; v.z += dz * k; }
     if (wm > .1 && p.mode !== 'long' && p.mode !== 'dive' && !(p.grounded && p.crouch)) p.yaw += angDiff(p.yaw, Math.atan2(wx, wz)) * (1 - Math.exp(-(p.grounded ? 16 : 7) * dt));
-    v.y -= GRAV * dt * (p.mode === 'long' ? .85 : 1); if (v.y > 5 && !input.jump && p.mode === 'jump') v.y -= 46 * dt; v.y = Math.max(v.y, -34);
+    v.y -= GRAV * (world.def.grav || 1) * dt * (p.mode === 'long' ? .85 : 1); if (v.y > 5 && !input.jump && p.mode === 'jump') v.y -= 46 * dt; v.y = Math.max(v.y, -34);
+    for (const q of world.winds) if (q.on && !p.grounded && Math.hypot(p.pos.x - q.x, p.pos.z - q.z) < q.r + .3 && p.pos.y > q.y0 - 1 && p.pos.y < q.y1) { v.y += (q.v - v.y) * (1 - Math.exp(-6 * dt)); if (p.mode !== 'dive') p.mode = 'wind'; }
   }
   if (p.grounded) p.runPhase += Math.hypot(v.x, v.z) * dt * 1.55;
   p.punchT -= dt; if (free && input.punchP && p.punchT < 0 && p.mode !== 'pound') { if (p.grounded) { p.punchT = .28; sfx.punch(); v.x += Math.sin(p.yaw) * 3; v.z += Math.cos(p.yaw) * 3; } else if (p.mode !== 'dive') { p.mode = 'dive'; if (wm > .1) p.yaw = Math.atan2(wx, wz); v.x = Math.sin(p.yaw) * 14; v.z = Math.cos(p.yaw) * 14; v.y = Math.max(v.y, 3.5); sfx.dive(); } } input.punchP = false;
@@ -289,12 +366,12 @@ function stepPlayer(dt) {
   if (v.y <= 0.01 && (p.pos.y <= f.y || (was && p.pos.y - f.y < .4))) {
     p.pos.y = f.y; const pound = p.mode === 'pound';
     if (f.s?.o.bounce) { v.y = f.s.o.bounce * (pound ? 1.15 : 1); p.grounded = false; p.ground = null; p.mode = 'triple'; p.airT = 0; f.s.sq = .5; p.squash = 1.35; sfx.boing(); return; }
-    if (!was) { p.chainT = 0; p.squash = pound ? .55 : .8; if (pound) { sfx.pound(); world.burst(p.pos, 0xffe2b0, 14, 6); shake = .25; p.stun = .18; } else if (v.y < -8) { sfx.land(); world.burst(p.pos, 0xffffff, 4, 2); } }
+    if (!was) { p.chainT = 0; p.squash = pound ? .55 : .8; if (pound) { sfx.pound(); world.burst(p.pos, 0xffe2b0, 14, 6); shake = .25; p.stun = .18; if (f.s?.o.hatch) { world.burst(p.pos, 0xff8fc0, 20, 8, 1.4); enterSecret(f.s.o.hatch, f.s); } } else if (v.y < -8) { sfx.land(); world.burst(p.pos, 0xffffff, 4, 2); } }
     p.grounded = true; p.mode = 'ground'; p.ground = f.s; v.y = 0; p.coyote = 9; if (f.s?.o.fall && f.s.fallT < 0) f.s.fallT = 0;
-    if (!f.s || (!f.s.o.move && !f.s.o.fall && Math.abs(p.pos.x - f.s.x) < f.s.w / 2 - .7 && Math.abs(p.pos.z - f.s.z) < f.s.d / 2 - .7)) p.safe.copy(p.pos);
+    if (!f.s || (!f.s.o.move && !f.s.o.fall && !f.s.o.bubble && Math.abs(p.pos.x - f.s.x) < f.s.w / 2 - .7 && Math.abs(p.pos.z - f.s.z) < f.s.d / 2 - .7)) p.safe.copy(p.pos);
   } else if (was) { p.grounded = false; p.ground = null; p.coyote = p.mode === 'ground' ? 0 : 9; p.mode = 'air'; p.airT = 0; p.crouch = false; }
   if (world.lavaY !== undefined && p.pos.y < world.lavaY + .1 && !transit) { p.pos.y = world.lavaY + .1; if (p.inv <= 0) { const sx = p.safe.x - p.pos.x, sz = p.safe.z - p.pos.z; hurt(1, p.pos.x, p.pos.z); world.burst(p.pos, 0xff7a2a, 16, 8); if (p.hp > 0) lavaHop(); } else { v.y = 17; } }
-  if (p.pos.y < world.def.killY && !transit) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); say('fall'); respawnSafe(); } }
+  if (p.pos.y < world.def.killY && !transit && !story.busy) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); say('fall'); respawnSafe(); } }
 }
 function lavaHop() { say('lava'); respawnSafe(); }
 function respawnSafe() { const p = player; $('fade').style.transition = 'none'; $('fade').style.opacity = 1; requestAnimationFrame(() => { $('fade').style.transition = ''; $('fade').style.opacity = 0; }); p.pos.copy(p.safe); p.pos.y += .3; p.vel.set(0, 0, 0); p.inv = 1.4; p.mode = 'air'; p.stun = .25; p.grounded = false; p.ground = null; }
@@ -331,11 +408,46 @@ function stepThings(dt) {
   world.mobs = world.mobs.filter(m => !m.gone);
   for (const f of world.fx) { f.t -= dt; f.v.y -= 14 * dt; f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(Math.max(.01, f.t * .24 * f.size)); if (f.t <= 0) world.scene.remove(f.o); } world.fx = world.fx.filter(f => f.t > 0);
   if (world.bs) stepBoss(dt);
-  if (!transit && p.celebrate <= 0) for (const z of world.zones) if (z.test(c)) { z.go(); break; }
+  if (world.big) stepBig(dt);
+  if (world.rk) story.stepRocket(dt);
+  for (const q of world.checks) if (!q.on && p.grounded && Math.hypot(q.p[0] - c.x, q.p[2] - c.z) < 6 && Math.abs(q.p[1] - c.y) < 1) { q.on = true; q.f.material.color.setHex(0xff6a4d); q.f.material.emissive.setHex(0x8a2a12); world.check = q.p; sfx.lamp(); toast('Checkpoint saved', 'The weights are safe', 1.6); }
+  if (!transit && p.celebrate <= 0 && !story.busy) for (const z of world.zones) if (z.test(c)) { z.go(); break; }
   let s = ''; for (const q of world.signs) if (Math.hypot(q.x - c.x, q.z - c.z) < (q.r || 2.4) && Math.abs(q.y - c.y) < 2.5) s = q.dyn ? q.dyn() : q.text;
+  if (story.busy) s = ''; s = s.replace(/\{(.*?)\|(.*?)\}/g, (_, keys, thumbs) => touch.on ? thumbs : keys);
   if (s !== signText) { if (s) { $('sign').textContent = s; sfx.sign(); } $('sign').style.opacity = s ? 1 : 0; signText = s; }
 }
-function addToken(n) { const b = world.count; world.count += n; if (player.hp < 6 && Math.floor(world.count / 6) > Math.floor(b / 6)) player.hp++; sfx.token(); hud(); if (WORLDS[world.id] && b < 67 && world.count >= 67) getSpark('tokens', WORLDS[world.id].sparks[1]); }
+function addToken(n) { const b = world.count; world.count += n; if (player.hp < 6 && Math.floor(world.count / 6) > Math.floor(b / 6)) player.hp++; sfx.token(); hud(); if (WORLDS[world.id] && b < 67 && world.count >= 67) { if (!WORLDS[world.id].bonus) getSpark('tokens', WORLDS[world.id].sparks[1]); else { player.hp = 6; toast('6... 7!', 'No Spark for this one. Just full health and a warm feeling'); sfx.sixseven(); say('sixseven'); hud(); } } }
+// Big Sam: same habits as the small ones, but hot air makes him bigger. Wait until he runs out, then bop.
+function resetBig() { const b = world.big; if (!b || b.hp <= 0) return; b.st = 'idle'; b.t = 0; b.hp = 3; b.size = 1.25; b.g.position.set(b.x, b.y, b.z); b.g.scale.setScalar(1.25); b.a = b.g.rotation.y = 0; hud(); }
+function stepBig(dt) {
+  const b = world.big, g = b.g.position, p = player, c = p.pos, ph = 3 - b.hp, dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz), go = st => { b.st = st; b.t = 0; }, R = 13; b.t += dt;
+  if (b.st === 'bye') return stepBye(b, dt);
+  let want = 1.25, look = 'stroll';
+  if (b.st === 'idle') { b.a = Math.sin(b.t * .6) * .5; if (Math.abs(c.x) < 16 && c.z < -137 && Math.abs(c.y - b.y) < 2) { b.left = 1; go('hype'); hud(); sfx.inflate(); toast('Sam, at Scale', 'He gets bigger. Wait for him to run out of air.', 2.4); } }
+  else if (b.st === 'hype') { look = 'hype'; want = 2.2 + ph * .6; const T = b.chain ? .6 : 1.25 - ph * .12; if (b.t < T - .2) b.a += clamp(angDiff(b.a, Math.atan2(dx, dz)), -6 * dt, 6 * dt); if (b.t > T) { go('dash'); sfx.long(); } }
+  else if (b.st === 'dash') {
+    look = 'dash'; want = 2.2 + ph * .6; const sp = 13 + ph * 2; let x = g.x + Math.sin(b.a) * sp * dt, z = g.z + Math.cos(b.a) * sp * dt; const ex = clamp(x - b.x, -R, R), ez = clamp(z + 147, -R, R), wall = ex !== x - b.x || ez !== z + 147; g.x = b.x + ex; g.z = ez - 147;
+    if (wall || b.t > 1.3) { shake = .2; sfx.land(); world.burst(g, 0xfff6ea, 10, 6, 2); if (--b.left > 0) { b.chain = true; go('hype'); sfx.inflate(); } else { b.chain = false; go('puffed'); sfx.deflate(); } }
+  }
+  else if (b.st === 'puffed') { look = 'puffed'; if (b.t > 3 - ph * .25) { b.left = 1 + ph; go('hype'); sfx.inflate(); } }
+  b.size += (want - b.size) * (1 - Math.exp(-5 * dt)); b.g.scale.setScalar(b.size); b.g.rotation.y = b.a; animSam(b.g, look, b.t, dt);
+  if (b.st === 'idle' || p.celebrate > 0) return;
+  const h = 1.5 * b.size, r = .5 * b.size, dy = c.y - g.y;
+  if (d < r + RAD && p.vel.y < 0 && !p.grounded && dy > h * .4 && dy < h + .4) {
+    p.vel.set(dx / (d || 1) * 7, 14, dz / (d || 1) * 7); p.mode = 'jump'; p.airT = 0;
+    if (b.st !== 'puffed') { sfx.boing(); return; } // full of air: you just bounce off
+    b.hp--; b.chain = false; p.inv = Math.max(p.inv, .8); sfx.bosshit(); shake = .35; world.burst(V(g.x, g.y + 1.5, g.z), 0xfff6ea, 22, 8, 3); hud();
+    if (b.hp <= 0) { go('bye'); b.from = g.clone(); sfx.deflate(); toast('Pffffffffft', '', 2); } else { b.left = 4 - b.hp; go('hype'); sfx.inflate(); toast(['', 'One more!', 'Again!'][b.hp], 'Now with even more scale', 1.4); }
+  } else if (d < r + RAD - .1 && dy < h * .6 && dy > -1) hurt(1, g.x, g.z);
+}
+function stepBye(b, dt) { // flies around like a let-go balloon, lands pocket-sized, and is perfectly happy
+  const g = b.g.position, T = 2.6, k = Math.min(1, b.t / T);
+  if (k < 1) { const a = b.t * 9, r = Math.sin(k * Math.PI) * 8; g.set(b.from.x * (1 - k) + Math.cos(a) * r, b.y + Math.sin(k * Math.PI) * 7 + Math.sin(a * 1.7) * .8, (b.from.z + 149) * (1 - k) - 149 + Math.sin(a) * r); b.g.rotation.set(a * 1.3, a, a * .7); b.g.scale.setScalar(2.6 * (1 - k) + .45); animSam(b.g, 'dash', b.t, dt); if (Math.random() < dt * 22) world.burst(g, 0xfff6ea, 1, 2, 2); return; }
+  if (!b.done) { b.done = true; b.b0 = b.t; b.g.rotation.set(0, 0, 0); b.g.scale.setScalar(.45); sfx.pop(); world.burst(V(0, b.y, -149), 0xfff6ea, 14, 5, 2); b.prize = world.rail(0, b.y + 14, -145, false); toast('A prize approaches', '', 2); }
+  const a = b.t * .5; g.set(Math.sin(a) * 3, b.y, -149 + Math.cos(a) * 1.5); b.g.rotation.y = Math.atan2(Math.cos(a) * 3, -Math.sin(a) * 1.5); animSam(b.g, 'stroll', b.t, dt); // tiny and harmless
+  const z = b.prize; if (!z || !z.visible) return; z.position.y = Math.max(b.y + .5 + Math.sin(b.t * 2) * .12, b.y + 14 - (b.t - b.b0) * 6); z.rotation.y += dt * 1.5;
+  if (z.position.distanceTo(player.pos) < 2.2) { z.visible = false; const fresh = !save.rail; save.rail = 1; persist(); player.celebrate = 4; player.vel.set(0, 0, 0); player.hp = 6; hud(); sfx.spark(); say('spark'); world.burst(z.position, 0xffd25e, 30, 9); toast('Handrail get!', fresh ? 'The only one in the entire game. It\'s waiting at the castle.' : 'You already had one. Now it\'s a collection.', 4); const w = world; setTimeout(() => { if (world === w) world.portal(0, -156); }, 1500); }
+}
 function stepBoss(dt) {
   const b = world.bs, g = b.g.position, p = player, c = p.pos, ph = 3 - b.hp, dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz); b.t += dt; let sy = 1;
   if (b.st !== 'dizzy' && b.st !== 'dead') b.g.rotation.y += angDiff(b.g.rotation.y, Math.atan2(dx, dz)) * (1 - Math.exp(-4 * dt));
@@ -347,15 +459,17 @@ function stepBoss(dt) {
   if (b.st !== 'dead') { const s = b.c.scale.y += (sy - b.c.scale.y) * (1 - Math.exp(-12 * dt)); b.c.position.y = 3.4 * s; if (b.st !== 'dizzy' && d < 1.9 && c.y < g.y + 6 && c.y + TALL > g.y) hurt(1, g.x, g.z); }
   if (b.rr > 0) { b.rr += (13 + ph * 2) * dt; b.ring.visible = true; b.ring.position.set(b.rx ??= g.x, .25, b.rz ??= g.z); b.ring.scale.set(b.rr, b.rr, 1); if (Math.abs(Math.hypot(c.x - b.rx, c.z - b.rz) - b.rr) < .5 && c.y < .6) hurt(1, b.rx, b.rz); if (b.rr > 34) b.rr = -1; } if (b.rr <= 0) { b.ring.visible = false; b.rx = b.rz = undefined; }
 }
-function win() { save.sparks['boss:top'] = 1; persist(); player.celebrate = 5; sfx.spark(); sfx.sixseven(); say('sixseven'); hud(); toast('6... 7!', 'All 7 Sparks!', 4); const w = world; setTimeout(() => { if (world !== w) return; mode = 'win'; document.exitPointerLock?.(); $('wtext').innerHTML = `The paperclips are safe. The castle is bright again.<br>Sparks: ${sparkCount()} of 7.<br><br>Thank you for playing <b>Super Dario 67</b>!<br>Your alignment is in another castle. Just kidding. It was in this one.`; $('win').style.display = 'flex'; }, 4600); }
+function win() { save.sparks['boss:top'] = 1; persist(); player.celebrate = 5; sfx.spark(); sfx.sixseven(); say('sixseven'); hud(); toast('6... 7!', 'All 7 Sparks!', 4); const w = world; setTimeout(() => { if (world !== w) return; mode = 'win'; document.exitPointerLock?.(); $('wtext').innerHTML = `The paperclips are safe. The castle is bright again.<br>Sparks: ${sparkCount()} of 7.<br><br>Thank you for playing <b>Super Dario 67</b>!<br>Your alignment is in another castle. Just kidding. It was in this one.<br><br>Psst: the fourth painting just finished training.`; $('win').style.display = 'flex'; }, 4600); }
 
 // ---------- camera ----------
 function stepCam(dt) {
+  if (story.cam(camera, dt)) { const p = player; cam.tgt.copy(p.pos).y += 1.4; return; }
   const p = player; cam.yaw -= input.camX; cam.pitch = clamp(cam.pitch + input.camY, -.25, 1.25); cam.idle = input.camX || input.camY ? 0 : cam.idle + dt;
   const sp = Math.hypot(p.vel.x, p.vel.z); if (p.celebrate > 0) { cam.pitch += (.18 - cam.pitch) * (1 - Math.exp(-3 * dt)); }
+  else if (world.rk?.st === 'fly' || world.rk?.st === 'spin') { const o = world.rk.o.position, dx = p.pos.x - o.x, dz = p.pos.z - o.z, e = 1 - Math.exp(-1.6 * dt); if (cam.idle > .8) { if (Math.hypot(dx, dz) > 2.5) cam.yaw += angDiff(cam.yaw, Math.atan2(dx, dz)) * e; cam.pitch += ((p.pos.y > o.y + 4 ? .75 : .2) - cam.pitch) * e * (p.pos.y > o.y + 4 ? 2 : 1); } } // keep the ship in the picture
   else if (cam.idle > 1.2 && sp > 3) { const d = angDiff(cam.yaw, p.yaw + Math.PI); if (Math.abs(d) < 2.5) cam.yaw += d * (1 - Math.exp(-.9 * dt)); cam.pitch += (.32 - cam.pitch) * (1 - Math.exp(-.8 * dt)); }
-  const k = 1 - Math.exp(-14 * dt), ky = 1 - Math.exp(-(p.grounded ? 9 : 5) * dt); cam.tgt.x += (p.pos.x - cam.tgt.x) * k; cam.tgt.z += (p.pos.z - cam.tgt.z) * k; cam.tgt.y += (p.pos.y + 1.4 - cam.tgt.y) * ky;
-  const want = p.celebrate > 0 ? 4.6 : world.id === 'boss' ? 12 : cam.dist, cp = Math.cos(cam.pitch), dir = V(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp); let free = want;
+  const ship = world.rk && world.rk.st !== 'idle' && world.rk.st !== 'won', k = 1 - Math.exp(-14 * dt), ky = 1 - Math.exp(-(p.grounded ? 9 : 5) * dt); cam.tgt.x += (p.pos.x - cam.tgt.x) * k; cam.tgt.z += (p.pos.z - cam.tgt.z) * k; cam.tgt.y += (p.pos.y + (ship ? clamp((world.rk.y + 6 - p.pos.y) * .55, -3.2, 3.4) : 0) + 1.4 - cam.tgt.y) * ky;
+  const want = p.celebrate > 0 ? 4.6 : world.id === 'boss' || (world.big && world.big.st !== 'idle' && world.big.hp > 0) ? 12 : ship ? 15.5 : cam.dist, cp = Math.cos(cam.pitch), dir = V(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp); let free = want;
   for (let r = .6; r <= want; r += .25) { const x = cam.tgt.x + dir.x * r, y = cam.tgt.y + dir.y * r, z = cam.tgt.z + dir.z * r; let hit = world.def.height && y < world.def.height(x, z) + .3; if (!hit) for (const s of world.solids) if (s.on && s.w > 1 && Math.abs(x - s.x) < s.w / 2 + .25 && Math.abs(z - s.z) < s.d / 2 + .25 && y < s.y + .25 && y > s.y - s.h - .25) { hit = true; break; } if (hit) { free = Math.max(1.4, r - .3); break; } }
   cam.cur += (free - cam.cur) * (1 - Math.exp(-(free < cam.cur ? 30 : 4) * dt)); camera.position.copy(cam.tgt).addScaledVector(dir, cam.cur); if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; }
   camera.lookAt(cam.tgt);
@@ -364,8 +478,9 @@ function stepCam(dt) {
 // ---------- loop ----------
 function update(dt) {
   const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
+  story.step(dt, input);
   for (let i = 0; i < n; i++) { world.t += h; stepSolids(h); stepPlayer(h); stepThings(h); }
-  for (const a of world.anim) a(world.t, dt);
+  for (const a of world.anim) a(world.t, dt, player);
   stepCam(dt); if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
   const p = player; dario.position.copy(p.pos); dario.rotation.y = p.yaw; animDario(dario, p, world.t, dt); dario.visible = !(p.inv > 0 && p.celebrate <= 0 && Math.sin(world.t * 40) > .3);
   const s = world.topAt(p.pos.x, p.pos.z, p.pos.y + .3, .1).y; world.blob.visible = s > -500; world.blob.position.set(p.pos.x, s + .03, p.pos.z); world.blob.scale.setScalar(clamp(1.15 - (p.pos.y - s) * .04, .5, 1.15));
@@ -375,9 +490,12 @@ function titleFrame(dt) { // Dario doing the bit in front of the castle
   world.t += dt; for (const a of world.anim) a(world.t, dt); player.celebrate = 1; player.pos.set(0, world.topAt(0, 34).y, 34); dario.visible = true; dario.position.copy(player.pos); dario.rotation.y = mx * .25; animDario(dario, player, world.t, dt); lookAt(dario, mx * .7, my * .45); camera.position.set(0, 1.75, 36.7); camera.lookAt(0, 1.62, 34); world.blob.position.set(0, player.pos.y + .03, 34); world.sun.target.position.copy(player.pos); world.sun.position.copy(player.pos).add(V(22, 48, 26));
 }
 let last = 0, manual = false;
-function frame(now) { requestAnimationFrame(frame); if (manual) return; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; frameScale = dt * 60; pollInput(); if (mode === 'title' || mode === 'intro') titleFrame(dt); else if (mode === 'play') update(dt); renderer.render(world.scene, camera); }
+function frame(now) { requestAnimationFrame(frame); if (manual) return; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tune(dt); frameScale = dt * 60; pollInput(); if (mode === 'title' || mode === 'intro') titleFrame(dt); else if (mode === 'play') update(dt); renderer.render(world.scene, camera); }
 const colors = ['#ff6a4d', '#ffd25e', '#57c8ff', '#7be07b', '#ff9ad1', '#b79bff']; let ci = 0;
 const word = s => [...s].map(c => c === ' ' ? '&nbsp;' : `<span style="color:${colors[ci++ % 6]};transform:rotate(${(ci % 3 - 1) * 4}deg)">${c}</span>`).join(''); $('l1').innerHTML = word('SUPER'); $('l2').innerHTML = word('DARIO 67');
-load('hub'); requestAnimationFrame(frame);
+art.gala = chipArt.gala; art.mars = chipArt.mars;
+const story = makeStory({ player, toast, travel, leaveSecret, hurt, hud, persist, shake: v => { shake = Math.max(shake, v); }, get world() { return world; }, get save() { return save; }, get playing() { return mode === 'play'; } });
+Object.assign(World.prototype, story.parts);
+setupTouch(togglePause); load('hub'); requestAnimationFrame(frame);
 // Test hook: lets an automated check drive the real simulation.
-window.__g = { said, player, input, cam, get world() { return world; }, get mode() { return mode; }, get save() { return save; }, load, startGame, manual(v) { manual = v; }, tick(dt) { frameScale = dt * 60; pollInput(); if (mode === 'play') update(dt); }, render() { renderer.render(world.scene, camera); } };
+window.__g = { said, story, enterSecret, get stash() { return stash; }, player, input, cam, get world() { return world; }, get mode() { return mode; }, get save() { return save; }, load, startGame, manual(v) { manual = v; }, tick(dt) { frameScale = dt * 60; pollInput(); if (mode === 'play') update(dt); }, render() { renderer.render(world.scene, camera); } };

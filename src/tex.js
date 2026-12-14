@@ -52,6 +52,17 @@ const kinds = {
     g.fillStyle = '#ffcf3f'; g.fillRect(0, 0, w, w); g.fillStyle = '#2b2b33';
     for (let i = -w; i < w * 2; i += w / 2) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + w / 4, 0); g.lineTo(i + w / 4 + w, w); g.lineTo(i + w, w); g.fill(); }
   },
+  ice(g, w) {
+    g.fillStyle = '#b9e6fa'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(255,255,255,${rnd(.25, .8)})`; g.lineWidth = rnd(1, 5); const x = rnd(0, w), y = rnd(0, w), l = rnd(12, 60); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * .7); g.stroke(); }
+  },
+  snow(g, w) { g.fillStyle = '#f3f9ff'; g.fillRect(0, 0, w, w); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(170,205,240,${rnd(.12, .35)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, w), rnd(2, 12), 0, 7); g.fill(); } },
+  mars(g, w) { // rust, pebbles and the odd tiny crater
+    g.fillStyle = '#d0744a'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 60; i++) { g.fillStyle = ['#c2663e', '#dc8459', '#b85c38'][Math.random() * 3 | 0]; g.beginPath(); g.ellipse(rnd(0, w), rnd(0, w), rnd(4, 18), rnd(3, 9), 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 5; i++) { const x = rnd(30, w - 30), y = rnd(30, w - 30), r = rnd(8, 20); g.fillStyle = '#b05632'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#e2946a'; g.beginPath(); g.arc(x + 2, y + 3, r * .75, 0, 7); g.fill(); }
+  },
+  rock(g, w) { g.fillStyle = '#6d5f9c'; g.fillRect(0, 0, w, w); for (let i = 0; i < 60; i++) { g.fillStyle = ['#625490', '#7a6cab', '#574a82'][Math.random() * 3 | 0]; g.beginPath(); g.ellipse(rnd(0, w), rnd(0, w), rnd(6, 26), rnd(4, 14), rnd(0, 3), 0, 7); g.fill(); } },
   tile(g, w) {
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#f3e3cb' : '#d97757'; g.fillRect(i * w / 2, j * w / 2, w / 2, w / 2); }
     g.strokeStyle = 'rgba(80,40,20,.25)'; g.lineWidth = 4; g.strokeRect(0, 0, w / 2, w / 2); g.strokeRect(w / 2, w / 2, w / 2, w / 2);

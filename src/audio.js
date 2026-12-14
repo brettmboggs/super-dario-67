@@ -4,7 +4,7 @@ let ac, master, musicGain, timer, song, step = 0, nextT = 0, noiseBuf;
 export let muted = false;
 export function initAudio() {
   if (ac) { ac.resume(); return; }
-  ac = new AudioContext(); master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination);
+  ac = new AudioContext(); master = ac.createGain(); master.gain.value = level(); master.connect(ac.destination);
   musicGain = ac.createGain(); musicGain.gain.value = .3; musicGain.connect(master);
   noiseBuf = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -18,12 +18,19 @@ let waiting = null, speaking = null;
 export function say(group, chance = 1) {
   if (!ac || Math.random() > chance) return; const list = voice[group];
   if (!list) { if (group === 'greet') waiting = group; return; }
-  if (speaking) { if (speaking.p >= PRIORITY[group]) return; speaking.s.onended = null; speaking.s.stop(); } // important lines cut in, others wait
+  const p = PRIORITY[group] ?? 6; // story lines beat everything, including each other
+  if (speaking) { if (p < 6 && speaking.p >= p) return; hush(); } // important lines cut in, others wait
   let i = Math.random() * list.length | 0; if (i === lastSaid[group]) i = (i + 1) % list.length; lastSaid[group] = i; // no immediate repeats
   const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 1.5; s.buffer = list[i]; s.connect(g).connect(master); s.onended = () => { speaking = null; }; s.start();
-  speaking = { s, p: PRIORITY[group] }; said.push(group);
+  speaking = { s, p }; said.push(group); return list[i].duration;
 }
-export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; return muted; }
+export function hush() { if (speaking) { speaking.s.onended = null; speaking.s.stop(); speaking = null; } }
+export function duck(on) { if (ac) musicGain.gain.setTargetAtTime(on ? .11 : .3, ac.currentTime, .15); } // music steps back while people talk
+let volume = 1;
+const level = () => muted ? 0 : .5 * volume * volume; // squared, because ears are not linear
+export function setVolume(v) { volume = v; if (master) master.gain.value = level(); }
+export function toggleMute() { muted = !muted; if (master) master.gain.value = level(); return muted; }
+export function sleepAudio(on) { if (ac) (on ? ac.suspend() : ac.resume()).catch(() => {}); }
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 function tone(f0, f1, dur, type = 'square', vol = .2, t = ac.currentTime, out = master) {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
@@ -46,6 +53,9 @@ export const sfx = new Proxy({
   spark: () => { seq([67, 71, 74, 79, 83, 86, 91], .09, .35, 'square', .1); seq([55, 59, 62, 67], .16, .5, 'triangle', .22); },
   sixseven: () => { seq([72, 79, 72, 79, 72, 79, 84], .13, .2, 'square', .11); }, portal: () => { tone(200, 1200, .7, 'sine', .28); noise(.6, .1, 2200); },
   sign: () => tone(900, 900, .05, 'square', .05), door: () => { noise(.8, .35, 120); tone(70, 50, .8, 'sawtooth', .16); }, slam: () => { noise(.5, .8, 110); tone(90, 30, .5, 'sine', .6); },
+  inflate: () => { tone(110, 420, .8, 'sawtooth', .09); noise(.7, .16, 700); }, pop: () => { noise(.12, .7, 1400); tone(900, 160, .12, 'square', .14); },
+  deflate: () => { for (let i = 0; i < 9; i++) tone(900 - i * 70 + (i % 2) * 160, 760 - i * 70, .3, 'sawtooth', .07, ac.currentTime + i * .24); noise(2.2, .2, 1800); }, lamp: () => seq([76, 83], .07, .25, 'triangle', .2),
+  heart: () => seq([72, 76, 79, 84], .07, .3, 'triangle', .2), gust: () => noise(.5, .25, 900), rocket: () => { noise(.5, .6, 180); tone(60, 95, .5, 'sawtooth', .12); }, thud: () => { noise(.3, .6, 200); tone(120, 50, .25, 'sine', .45); }, sweep: () => tone(500, 750, .08, 'triangle', .07),
   bosshit: () => { tone(900, 100, .45, 'sawtooth', .2); noise(.25, .4, 900); },
 }, { get: (o, k) => () => { if (ac && !muted) o[k]?.(); } });
 
@@ -56,6 +66,9 @@ const SONGS = {
   hills: { bpm: 138, key: 65, ch: [0, 0, 5, 7, 0, 9, 5, 7], minor: [9], lead: [7, 4, 0, 4, 7, R, 12, R, 11, 9, 7, R, 4, R, R, R, 9, 5, 9, 12, R, 9, 5, R, 7, R, 11, R, 14, 11, 7, R, 7, 4, 0, 4, 7, R, 16, R, 12, R, 9, 12, R, 4, R, R, 5, 9, 12, R, 9, R, 5, R, 7, 11, 14, 11, 7, R, R, R] },
   foundry: { bpm: 126, key: 57, ch: [0, 0, 8, 10, 0, 3, 8, 7], minor: [0], lead: [12, R, R, 12, 15, R, 14, 12, R, R, 7, R, 12, R, R, R, 12, R, R, 15, 20, R, 19, 15, R, 17, R, 14, 10, R, R, R, 12, R, 15, 12, 19, R, 15, R, 22, R, 19, 15, R, R, 10, R, 20, 19, 15, 12, R, 8, R, R, 11, R, 14, R, 19, R, R, R] },
   clouds: { bpm: 96, key: 69, ch: [0, 7, 9, 5, 0, 4, 5, 7], minor: [9, 4], lead: [12, R, R, 7, R, R, 4, R, 14, R, R, 11, R, R, 7, R, 16, R, 12, R, 9, R, R, R, 9, R, 5, R, 12, R, R, R, 16, R, R, 12, R, R, 7, R, 11, R, 8, R, 4, R, R, R, 9, 12, R, 17, R, R, 12, R, 14, R, 11, R, 7, R, R, R] },
+  hype: { bpm: 132, key: 62, ch: [0, 5, 7, 9, 2, 5, 0, 7], minor: [9, 2], lead: [0, R, 4, R, 7, 4, 7, R, 9, R, 5, 9, 12, R, R, R, 11, R, 7, 11, 14, R, 14, 16, 16, R, 12, 16, 21, R, R, R, 17, 14, 9, R, 5, R, 2, R, 5, R, 0, R, R, R, 5, 7, 4, R, 7, R, 12, R, 7, R, 11, R, 14, R, 7, R, R, R] },
+  love: { bpm: 104, key: 65, ch: [0, 9, 5, 7, 0, 9, 5, 7], minor: [9], lead: [12, R, R, 11, 12, R, 7, R, 9, R, R, R, 12, R, 9, R, 5, R, 9, R, 12, R, 14, 12, 11, R, R, R, 7, R, R, R, 16, R, R, 14, 16, R, 12, R, 9, R, 12, R, 16, R, R, R, 17, R, 16, 14, 12, R, 9, R, 14, R, R, 11, 7, R, R, R] },
+  mars: { bpm: 122, key: 57, ch: [0, 8, 3, 10, 0, 8, 5, 7], minor: [0, 5], lead: [12, R, R, 7, 12, R, 15, R, 15, R, 12, R, 8, R, R, R, 10, R, 15, R, 19, R, 15, R, 17, R, R, 14, 10, R, R, R, 12, R, 15, R, 19, R, 24, R, 20, R, 19, 15, 12, R, R, R, 17, R, 20, R, 17, R, 12, R, 14, R, 11, R, 19, R, R, R] },
   boss: { bpm: 156, key: 52, ch: [0, 0, 1, 0, 0, 3, 1, 7], minor: [0], lead: [24, R, 23, 24, R, 19, R, 15, 24, R, 23, 24, R, 27, R, R, 25, R, 24, 25, R, 20, R, 17, 24, R, 19, R, 15, R, 12, R, 24, 24, R, 24, 27, R, 24, R, 31, R, 27, R, 22, R, R, R, 25, R, 29, R, 25, 20, R, R, 26, R, 23, R, 19, R, 14, R] },
 };
 export function playSong(n) { song = SONGS[n]; step = 0; if (ac) nextT = ac.currentTime + .15; }

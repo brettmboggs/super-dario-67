@@ -15,7 +15,8 @@ await pg.evaluate(() => {
           if (p.grounded && d < 1.1 && Math.abs(p.pos.y - gy) < .5) { ok = true; break; }
           __g.input.bot = () => {
             let go = d > .5 ? Math.min(1, d / 2) : 0, jp = false; const ux = dx / (d || 1), uz = dz / (d || 1);
-            if (p.grounded) { const a = w().topAt(p.pos.x + ux * .9, p.pos.z + uz * .9, 1e9).y; const need = a < p.pos.y - 1 || a > p.pos.y + .4;
+            if (p.grounded && o.from !== undefined && p.pos.y < o.from) go = 0; // ride a rising bubble first
+            else if (p.grounded) { const a = w().topAt(p.pos.x + ux * .9, p.pos.z + uz * .9, 1e9).y; const need = a < p.pos.y - 1 || a > p.pos.y + .4;
               if (need) { const bad = m && (d > 8.2 || Math.abs(gy - p.pos.y) > 1.9 || (m.oy !== m.y && gy > p.pos.y + 1.6)); const wait = bad || (o.wait && !o.wait(w())); if (wait) go = 0; else { jp = true; hold = 40; } }
               if (p.ground && p.ground.o.move && !m && p.ground.oy !== p.ground.y && ty - p.pos.y > 1.9) go = 0; }
             hold--; __g.cam.yaw = 0; return { x: ux * go, y: -uz * go, jump: hold > 0, jumpP: jp, crouch: false, camX: 0, camY: 0 };
@@ -34,5 +35,6 @@ await R('foundry', 'foundry', [[0, 4, 0], [0, 4, -10], [0, 4.6, -17], [4, 5.4, -
 await R('foundrySide', 'foundry', [[4, 6, -33], [13, 6.4, -33], [20, 7.2, -33], [28, 8, -33], [20, 7.2, -33], [13, 6.4, -33], [4, 6, -33], [-4, 6, -33], [-13, 6.4, -33], [-20, 7.2, -33], [-28, 8, -33]]);
 await R('clouds', 'clouds', [[0, 0, 0], [0, 6, -19], [4, 6, -19], [11, 6, -19], [20, 7, -19], [23, 7, -22.5], [23, 7.6, -28], [23, 8.6, -34.5], [23, 9.4, -41], [23, 10, -47], [20, 10, -50], [5, 17, -50], [0, 17, -50], [-4, 18.8, -50], [-9, 20.6, -47], [-15, 22.4, -50]]);
 await R('cloudsSide', 'clouds', [[0, 0, 0], [10.5, 1, 0], [18.5, 2, 0], [10.5, 1, 0], [0, 0, 0], [-10.5, 1, 0], [-18.5, 2, 0]]); await R('cloudsWest', 'clouds', [[0, 6, -19], [-9, 7, -19], [-18, 8, -19]]);
+await R('hype', 'hype', [[0, 0, 0], [0, 1, -9.5], [0, 1.6, -16], [0, 7, -24, { from: 5.6 }], [5, 7.6, -31], [-2, 12.6, -36.5, { from: 11 }], [-2, 18, -44.5, { from: 16.6 }], [0, 18, -59], [0, -4, -74], [0, -4, -91], [0, -2.6, -98], [3, -1.2, -105.5], [0, .2, -113], [-3, 1.6, -120.5], [0, 3, -127.5], [0, 4.4, -133]]);
 bad.push(...pg.errs); await b.close();
 console.log(bad.length ? 'FAILED\n' + bad.join('\n') : 'PASSED'); process.exit(bad.length ? 1 : 0);

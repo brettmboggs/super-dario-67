@@ -52,6 +52,10 @@ export function animSam(root, st, t, dt) { // st: stroll | hype | dash | puffed;
   let big = 1, aL = -.95, aR = -.95, zL = -.95, zR = .95, lL = w * .6, lR = -lL, lean = 0, y = Math.abs(w) * .04, nod = 0, roll = Math.sin(t * 2) * .06; // stroll: hands clasped in front
   if (st === 'hype') { const q = Math.min(1, t / .8); big = 1 + q * .5 + Math.sin(t * 30) * .03; aL = aR = -.4; zL = 2.1 + w * .25; zR = -zL; lL = lR = 0; y = Math.abs(Math.sin(t * 12)) * .16; roll = 0; }
   else if (st === 'dash') { const r = Math.sin(t * 32); big = 1.35; lean = .5; aL = aR = 1.1; zL = .5; zR = -.5; lL = r * 1.2; lR = -lL; y = Math.abs(r) * .08; nod = -.4; roll = 0; }
+  else if (st === 'stand') { lL = lR = 0; y = 0; } // the last four are for cutscenes
+  else if (st === 'offer') { aL = aR = -1.3; zL = -.25; zR = .25; lL = lR = 0; y = Math.abs(Math.sin(t * 5)) * .05; nod = -.1; }
+  else if (st === 'cheer') { const j = Math.abs(Math.sin(t * 9)); aL = aR = -.3; zL = 2.5 + j * .3; zR = -zL; lL = lR = 0; y = j * .22; nod = -.2; }
+  else if (st === 'sit') { lL = lR = -1.45; y = -.04; aL = aR = -.8; zL = -.2; zR = .2; }
   else if (st === 'puffed') { big = .82 + Math.sin(t * 8) * .04; lean = .4; aL = aR = -.5; zL = .1; zR = -.1; lL = lR = 0; lR = -.1; y = 0; nod = .15; roll = Math.sin(t * 4) * .15; }
   const to = (g, a, v) => { g[a] += (v - g[a]) * k; };
   to(u.armL.rotation, 'x', aL); to(u.armR.rotation, 'x', aR); to(u.armL.rotation, 'z', zL); to(u.armR.rotation, 'z', zR); to(u.legL.rotation, 'x', lL); to(u.legR.rotation, 'x', lR);

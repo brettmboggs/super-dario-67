@@ -11,21 +11,31 @@
 
 ## Commands
 - `npm run build` after every edit in `src/`
-- `npm test` before saying you are done. It builds, then a bot plays the whole game (about 1 minute). It must print `PASSED` twice.
+- `npm test` before saying you are done. It builds, then a bot plays the whole game (about 6 minutes), including on a pretend phone. It must print `PASSED` twice, `story ok` once and `touch controls ok` once.
 - If the test browser cannot start in your sandbox, do not keep retrying. Say the tests have not run. `local-ai.sh` runs them when the session ends.
 - `npm install` only if `node_modules` is missing
 
 ## Where things are
 | To change | File | Look for |
 |---|---|---|
-| Platforms, enemies, tokens, signs | `src/levels.js` | `hub:` `hills:` `foundry:` `clouds:` `boss:` |
+| Platforms, enemies, tokens, signs | `src/levels.js` | `hub:` `hills:` `foundry:` `clouds:` `hype:` `boss:` |
 | Run speed, gravity, body size | `src/main.js` | `const RAD` (also has TALL, GRAV, RUN) |
 | Jump heights, long jump, flips | `src/main.js` | `function jump` |
 | Other movement, wall kick, dive, landing | `src/main.js` | `function stepPlayer` |
 | Enemies, tokens, hazards | `src/main.js` | `function stepThings` |
 | Boss | `src/main.js` | `function stepBoss` |
+| Chip story maps: 3 secret maps, gala, Mars | `src/maps-chip.js` | `minimum:` `tower:` `storage:` `gala:` `mars:` |
+| Cutscenes, captions, diary, garden ending | `src/chip.js` | `st.talk`, `dance(`, `function rescue`, `table(` |
+| Wind, spotlight platforms, cracked hearts | `src/chip.js` | `wind(` `flap(` `hatch(` |
+| Rocket fight | `src/chip.js` | `st.stepRocket`, `rocketBoss(` |
+| Looks of Chip, Elon and the rocket | `src/cast.js` | `makeChip`, `makeElon`, `makeRocket` |
+| Going into and out of a secret map | `src/main.js` | `function enterSecret`, `function leaveSecret` |
+| Sam's looks and animation | `src/sam.js` | `makeSam`, `animSam` |
+| Big Sam (world 4 boss), rising bubbles | `src/main.js` | `function stepBig`, `function stepBubble` |
 | Camera | `src/main.js` | `function stepCam` |
 | Keyboard, mouse, controller | `src/main.js` | `function pollInput` |
+| Phone thumbstick and buttons | `src/touch.js`, styles in `src/index.html` | `readTouch`, `#touch` |
+| Volume and camera speed settings | `src/main.js` | `PREFS` |
 | What `L.box`, `L.ring` etc. do | `src/main.js` | `class World` |
 | Dario's looks and animation | `src/dario.js` | `makeDario`, `animDario` |
 | Music and sounds | `src/audio.js` | `SONGS`, `sfx` |
@@ -35,15 +45,21 @@
 ## Level rules
 - `L.box(x, y, z, width, height, depth, options)`: `x` and `z` are the centre, `y` is the **top surface**. Forward is **negative z**.
 - A normal jump clears 2.4 up and about 7 across. Keep required hops under 2 up and 4.5 across, edge to edge.
-- Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way.
+- Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way. `hype` is a bonus world: 67 tokens, no Spark, its prize is the handrail. `gala` and `mars` are bonus worlds too: 67 or more tokens, no Spark.
+- Secret maps (`minimum`, `tower`, `storage`) have no token minimum and no Spark. Each needs one `L.page` and one `L.hatch` leading to it. Their tokens are added to the world above.
+- Story progress is saved as `save.letters`, `save.gala` and `save.chip`. Saves without them must keep loading.
+- Sign text can differ by device: `{Press Space|Tap Jump}` shows the first part on computers and the second on phones.
 - Useful box options: `tex`, `cap`, `move: t => [dx, dy, dz]`, `fall: true`.
-- If you move a platform on the main path, update its route in `test/routes.mjs`.
+- If you move a platform on the main path, update its route in `test/routes.mjs`, or in `test/bot.mjs` for the Chip story maps.
 
 ## Voice lines
 - Clips are `vo/<group>-<number>.mp3`. `say('hurt')` plays a random `hurt-N`. Groups with no clips stay silent.
 - `vo/lines.json` is the recording script. Set `"take": 2` on a line to use take 2; otherwise the last take is used.
 - `npm run record` opens the SoundCraft session. `npm run vo` cuts the saved recording into clips and builds. You cannot hear audio, so ask the user how it sounds.
-- Do not reorder lines in `lines.json` after recording. Their order sets where each line sits in the recording.
+- `vo/lines-chip.json` is the script for the Chip story, with its own session: `npm run record chip`, `npm run vo chip`.
+- Chip story captions come from the `say` field in that file. Leave the `keep` trims as they are.
+- Dario, Sam and Elon are real people. They are never paired with each other. Chip is fictional.
+- Do not reorder lines in a script after recording. Their order sets where each line sits in the recording.
 
 ## How to work
 1. Make one small change at a time.

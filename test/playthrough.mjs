@@ -5,7 +5,8 @@ const want = {
   'door locked': v => v[2] === 'hub', 'painting hills': v => v === 'hills', 'painting foundry': v => v === 'foundry', 'painting clouds': v => v === 'clouds',
   'tokens hills': v => v.count >= 67 && !v.missed, 'tokens foundry': v => v.count >= 67 && !v.missed, 'tokens clouds': v => v.count >= 67 && !v.missed,
   hazards: v => v.lava[0] < 6 && v.spinner < 6 && v.fell[0] < 6 && v.touch < 6 && v.stomp[1] < v.stomp[0], sparks: v => v === 6, 'boss entered': v => v === 'boss',
-  fight: v => v.bossHp === 0, finish: v => v === 7, mode: v => v === 'win', 'after win': v => v[0] === 'play' && v[1] === 'hub', 'saved after reload': v => v === 7,
+  fight: v => v.bossHp === 0, finish: v => v === 7, mode: v => v === 'win', 'painting hype': v => v === 'hype', 'tokens hype': v => v.count >= 67 && !v.missed && v.sparks === 7, checkpoint: v => v.z < -130 && v.boss === 'idle' && v.hp === 6,
+  'bounce off': v => v.hp === 3 && v.up, 'sam hurts': v => v < 6, 'sam fight': v => v.bossHp === 0 && v.rail === 1 && v.sparks === 7, 'handrail at castle': v => v === true, 'after win': v => v[0] === 'play' && v[1] === 'hub', 'saved after reload': v => v === 7,
   moves: v => v.jump.h > 2 && v.triple.h > 4.5 && v.long.d > 9 && v.flip.h > 4 && v.pound.modes.includes('pound') && v.dive.modes.includes('dive'),
 };
 const log = (n, v) => { const ok = want[n](v); if (!ok) bad.push(n + ': ' + JSON.stringify(v)); console.log(ok ? 'ok  ' : 'FAIL', n, JSON.stringify(v)); };
@@ -39,7 +40,22 @@ const fight = await ev(() => { const p = __g.player, w = __g.world, b = w.bs; le
 log('fight', fight);
 log('finish', await ev(() => { if (__g.world.bs.hp > 0) return 'boss not beaten'; run(150); const s = __g.world.sparks[0]; if (!s) return 'no spark'; put(3, 0, 0); I.x = -1; run(40); I.x = 0; return Object.keys(__g.save.sparks).length; }));
 await ev(() => __g.manual(false)); await pg.waitForTimeout(1200); await pg.screenshot({ path: OUT + 'six.png' }); await pg.waitForTimeout(4200); await pg.screenshot({ path: OUT + 'win.png' }); log('mode', await ev(() => __g.mode));
-await pg.click('#again'); await pg.waitForTimeout(900); log('after win', await ev(() => [__g.mode, __g.world.id])); await ev(() => { __g.input.bot = () => ({ x: 0, y: 0 }); }); await pg.keyboard.press('KeyP'); await pg.waitForTimeout(300); await pg.screenshot({ path: OUT + 'pause.png' });
+await pg.click('#again'); await pg.waitForTimeout(900); log('after win', await ev(() => [__g.mode, __g.world.id])); // the fourth painting opens after the boss
+await ev(() => { __g.manual(true); put(12, 1, -28); I.x = 1; run(60); I.x = 0; }); await pg.waitForTimeout(700); log('painting hype', await ev(() => __g.world.id));
+log('tokens hype', await ev(() => { const w = __g.world; let un = 0; for (const t of w.tokens) { const g = t.g.position; __g.player.pos.set(g.x, g.y - .8, g.z); __g.player.vel.set(0, 0, 0); __g.player.inv = 1; __g.player.celebrate = 0; __g.tick(1 / 120); if (!t.got) un++; } return { count: w.count, missed: un, sparks: Object.keys(__g.save.sparks).length }; }));
+await ev(() => { __g.load('hype'); put(0, 4.5, -133.5); run(5); put(0, 4.5, -137.5); __g.player.hp = 1; let f = 0; const b = __g.world.big; for (; f < 900 && __g.player.hp > 0; f++) run(1); }); await pg.waitForTimeout(1200);
+log('checkpoint', await ev(() => ({ z: __g.player.pos.z, boss: __g.world.big.st, hp: __g.player.hp })));
+log('bounce off', await ev(() => { const b = __g.world.big, p = __g.player; run(40); const s = b.g.position; p.pos.set(s.x, s.y + 6, s.z); p.vel.set(0, -5, 0); p.inv = 0; let up = false; run(60, () => { if (p.vel.y > 8) up = true; }); return { hp: b.hp, up, st: b.st }; }));
+log('sam hurts', await ev(() => { __g.load('hype'); put(0, 4.5, -137.5); run(260); return __g.player.hp; }));
+log('sam fight', await ev(() => { __g.load('hype'); put(0, 4.5, -137.5); const p = __g.player, b = __g.world.big; let f = 0, dmg = 0, hp = p.hp, hits = [], side = 1;
+  for (; f < 60 * 90 && b.hp > 0 && p.hp > 0; f++) { const g = b.g.position, dx = g.x - p.pos.x, dz = g.z - p.pos.z, d = Math.hypot(dx, dz) || 1; __g.cam.yaw = 0; let x = 0, z = 0;
+    if (b.st === 'puffed') { const s = p.grounded ? 1 : Math.min(1, d / 2); x = dx / d * s; z = dz / d * s; if (p.grounded && d < 4) once = { jumpP: true }; I.jump = true; }
+    else if (b.st === 'dash') { const fx = Math.sin(b.a), fz = Math.cos(b.a), o = -dx * fz + dz * fx; side = o >= 0 ? 1 : -1; x = fz * side; z = -fx * side; if (Math.abs(p.pos.x + x) > 14.5 || Math.abs(p.pos.z + z + 147) > 14.5) { x = 0; z = 0; if (p.grounded && d < 5) once = { jumpP: true }; } }
+    else { x = -p.pos.x / 6; z = (-147 - p.pos.z) / 6; if (d < 7) { x = -dx / d; z = -dz / d; } if (Math.abs(p.pos.x + x) > 14.5) x = 0; if (Math.abs(p.pos.z + z + 147) > 14.5) z = 0; }
+    const m = Math.max(1, Math.hypot(x, z)); I.x = x / m; I.y = -z / m; const h0 = b.hp; run(1); if (b.hp < h0) hits.push((f / 60).toFixed(1)); if (p.hp < hp) dmg += hp - p.hp; hp = p.hp; }
+  I.x = I.y = 0; I.jump = false; put(0, 4.5, -141); run(360); if (!__g.save.rail) { put(0, 4.5, -145); run(60); } return { secs: (f / 60).toFixed(0), bossHp: b.hp, hits, dmg, hp: p.hp, rail: __g.save.rail, sparks: Object.keys(__g.save.sparks).length }; }));
+log('handrail at castle', await ev(() => { __g.load('hub'); return __g.world.signs.some(s => s.text?.startsWith('HANDRAIL')); })); await ev(() => __g.manual(false));
+await ev(() => { __g.input.bot = () => ({ x: 0, y: 0 }); }); await pg.keyboard.press('KeyP'); await pg.waitForTimeout(300); await pg.screenshot({ path: OUT + 'pause.png' });
 await pg.reload(); await pg.waitForTimeout(600); log('saved after reload', await ev(() => Object.keys(__g.save.sparks).length));
 bad.push(...pg.errs); await b.close();
 console.log(bad.length ? 'FAILED\n' + bad.join('\n') : 'PASSED'); process.exit(bad.length ? 1 : 0);
