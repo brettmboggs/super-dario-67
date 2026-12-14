@@ -48,7 +48,7 @@
 - Each world needs at least 67 tokens and exactly one `L.spark`. There are 7 Sparks in total and 6 open the door. Keep it that way. `hype` is a bonus world: 67 tokens, no Spark, its prize is the handrail. `gala` and `mars` are bonus worlds too: 67 or more tokens, no Spark.
 - Secret maps (`minimum`, `tower`, `storage`) have no token minimum and no Spark. Each needs one `L.page` and one `L.hatch` leading to it. Their tokens are added to the world above.
 - Collected tokens are saved per world in `save.tokens`, by their order in the map. Add new `L.tok` or `L.ring` calls at the end of a map.
-- `L.npc(who, x, z, lines, pose)` puts a talking Sam, Elon or Chip in a map (`src/chip.js`). Enemies talk through `story.mutter`.
+- `L.npc(who, x, z, lines, pose, { r, yaw, bye })` puts a talking Sam, Elon or Chip in a map (`src/chip.js`). They wander up to `r` from that spot. Lines are group names (`sam-yard`) or single clips (`elon-yard-2`). Enemies talk through `story.mutter`.
 - Story progress is saved as `save.letters`, `save.gala` and `save.chip`. Saves without them must keep loading.
 - Sign text can differ by device: `{Press Space|Tap Jump}` shows the first part on computers and the second on phones.
 - Useful box options: `tex`, `cap`, `move: t => [dx, dy, dz]`, `fall: true`.
@@ -59,7 +59,8 @@
 - `vo/lines.json` is the recording script. Set `"take": 2` on a line to use take 2; otherwise the last take is used.
 - `npm run record` opens the SoundCraft session. `npm run vo` cuts the saved recording into clips and builds. You cannot hear audio, so ask the user how it sounds.
 - `vo/lines-chip.json` is the script for the Chip story, with its own session: `npm run record chip`, `npm run vo chip`.
-- Chip story captions come from the `say` field in that file. `keep` trims a clip to those seconds. Do not add or change a trim without asking Brett.
+- `vo/lines-npc.json` is the script for the characters (`npm run record npc`, `npm run vo npc`).
+- Captions come from the `say` field in those two files. Write what the clip really says. `keep` trims a clip to those seconds. Do not add or change a trim without asking Brett.
 - Dario, Sam and Elon are real people. They are never paired with each other. Chip is fictional.
 - Do not reorder lines in a script after recording. Their order sets where each line sits in the recording.
 

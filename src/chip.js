@@ -1,15 +1,17 @@
 // The Chip story: talking scenes, secret maps, and the pieces those maps are built from.
-// main.js calls makeStory() once and passes in what the story needs. Captions are the "say" fields in vo/lines-chip.json.
+// main.js calls makeStory() once and passes in what the story needs. Captions are the "say" fields in vo/lines-chip.json and vo/lines-npc.json.
 import * as THREE from 'three';
 import script from '../vo/lines-chip.json';
+import extra from '../vo/lines-npc.json';
 import { mat, canvasTex } from './tex.js';
-import { sfx, say, hush, duck } from './audio.js';
+import { sfx, say, hush, duck, talking } from './audio.js';
 import { touch } from './touch.js';
 import { makeSam, animSam } from './sam.js';
 import { makeChip, makeElon, makeRocket, makeBooster, makeFlower, animChip, animElon, passenger, heartGeo } from './cast.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const LINES = Object.fromEntries(script.lines.filter(l => l.id).map(l => [l.id.replace(/-\d+$/, ''), l])), COLOR = { CHIP: '#ff8fc0', DARIO: '#ffb08f', SAM: '#8fd8ff', ELON: '#ffd25e' };
+const LINES = {}, CLIPS = {}; for (const l of [...script.lines, ...extra.lines]) if (l.id) { const g = l.id.replace(/-\d+$/, ''); LINES[l.id] = l; LINES[g] ||= l; (CLIPS[g] ||= []).push(l.id); } // by clip, and by group
+const COLOR = { CHIP: '#ff8fc0', DARIO: '#ffb08f', SAM: '#8fd8ff', ELON: '#ffd25e' };
 export const SECRETS = { minimum: ['hills', 'chip-page1'], tower: ['foundry', 'chip-page2'], storage: ['clouds', 'chip-page3'] }; // secret map: [the world it hides in, the diary page it holds]
 const glowing = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, ...o });
 
@@ -28,14 +30,23 @@ export function makeStory(G) { // G: player, cam, camera, toast, travel, leaveSe
   st.talk = (list, then) => { lines = list; at = 0; done = then; st.busy = true; p.vel.set(0, 0, 0); p.celebrate = 0; p.inv = 0; document.body.classList.add('scene'); $('more').textContent = touch.on ? 'Tap ▸' : 'Jump ▸'; duck(true); open(); };
   function close() { lines = null; st.busy = false; st.shot = null; p.pose = null; document.body.classList.remove('scene'); $('talk').className = ''; duck(false); }
   st.stop = () => { if (lines) { hush(); close(); } barkT = 0; $('talk').className = ''; p.pose = null; }; // leaving a world ends whatever was being said
-  st.bark = id => { if (st.busy) return; barkT = Math.max(caption(id, '', 'bark'), say(id) || 0) + .4; }; // talk over the action, without stopping it
-  let clock = 0, next = 0, lastLine = ''; // chatter from characters you walk past: one at a time, never twice in a row
-  st.mutter = (ids, gap = 7) => { if (st.busy || (gap ? barkT > 0 || clock < next : false)) return false; const l = ids.filter(i => i !== lastLine), id = (l.length ? l : ids)[Math.random() * (l.length || ids.length) | 0]; lastLine = id; next = clock + 7; st.bark(id); return true; };
+  st.bark = id => { if (st.busy) return; if (CLIPS[id]) id = CLIPS[id][Math.random() * CLIPS[id].length | 0]; barkT = Math.max(caption(id, '', 'bark'), say(id) || 0) + .4; }; // talk over the action, without stopping it
+  let clock = 0, next = 0; const heard = []; // chatter from characters you walk past: one at a time, and not one you just heard. ids are groups or single clips. gap 0 cuts in
+  st.mutter = (ids, gap = 7) => {
+    if (st.busy || (gap ? barkT > 0 || clock < next - 7 + gap : false)) return false; const pool = ids.flatMap(i => CLIPS[i] || [i]), fresh = pool.filter(i => !heard.slice(-Math.ceil(pool.length / 2)).includes(i)), from = fresh.length ? fresh : pool, id = from[Math.random() * from.length | 0];
+    const old = heard.indexOf(id); if (old >= 0) heard.splice(old, 1); heard.push(id); next = clock + 7; st.bark(id); return true;
+  };
   st.step = (dt, input) => {
-    clock += dt;
+    clock += dt; muse(dt);
     if (barkT > 0 && (barkT -= dt) <= 0 && !lines) $('talk').className = '';
     if (!lines) return; t += dt; lines[at].tick?.(t, dt); const skip = input.jumpP && t > .25; input.jumpP = input.crouchP = input.punchP = false;
     if (!skip && t < len) return; at++; if (at < lines.length) open(); else { hush(); const d = done; close(); d?.(); }
+  };
+  let still = 0; const muse = dt => { // Dario, thinking aloud. He waits for a quiet moment
+    const w = G.world; if (!G.playing || st.busy || !w) return; const on = p.grounded; still = on && Math.hypot(p.vel.x, p.vel.z) < .2 ? still + dt : Math.min(still, 0); if (talking() || barkT > 0) return;
+    if (!w.foundHeart && w.solids.some(s => s.o.hatch && !G.save.letters?.[s.o.hatch] && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) < 8 && Math.abs(s.y - p.pos.y) < 3)) w.foundHeart = st.mutter(['dario-find'], 1);
+    else if (still > 18) { if (st.mutter(['dario-idle'])) still = -40; }
+    else if (!w.sawEdge && w.t > 12 && on && w.topAt(p.pos.x + Math.sin(p.yaw) * 1.5, p.pos.z + Math.cos(p.yaw) * 1.5, p.pos.y + .5).y < p.pos.y - 9) w.sawEdge = st.mutter(['dario-rail'], 12);
   };
   // scene camera: cuts on a new shot, or glides there
   const eye = V(0, 0, 0), look = V(0, 0, 0); st.cam = (camera, dt) => {
@@ -68,17 +79,29 @@ export function makeStory(G) { // G: player, cam, camera, toast, travel, leaveSe
       const halo = new THREE.Mesh(new THREE.RingGeometry(.95, 1.05, 40), glowing(0xff8fc0, { opacity: .7, side: 2 })); g.add(halo);
       this.anim.push((t, dt) => { if (got) { g.scale.setScalar(Math.max(.001, g.scale.x - dt * 3)); return; } g.position.y = y + 2 + Math.sin(t * 2) * .12; paper.rotation.y = Math.sin(t * 1.2) * .7; halo.scale.setScalar(1 + Math.sin(t * 3) * .06); if (!st.busy && p.pos.distanceTo(V(x, y, z)) < 2.1) { got = true; sfx.heart(); this.burst(g.position, 0xff8fc0, 18, 6); read(this, id, x, y, z, paper); } }); void stand;
     },
-    npc(who, x, z, ids, pose, yaw = 0) { // somebody to run into. Says one of these lines when you come close, and again now and then while you stay
-      const [make, anim] = { sam: [makeSam, animSam], elon: [makeElon, animElon], chip: [makeChip, animChip] }[who], y = this.topAt(x, z).y, a = actor(this, make(), anim, pose, x, y, z, yaw); let wait = 0;
-      this.anim.push((t, dt) => { if (!G.playing || st.busy) return; wait -= dt; const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz); if (d < 12) { let r = (Math.atan2(dx, dz) - a.o.rotation.y) % TAU; if (r > Math.PI) r -= TAU; if (r < -Math.PI) r += TAU; a.o.rotation.y += r * (1 - Math.exp(-5 * dt)); }
-        if (d < .85 && Math.abs(p.pos.y - y) < 1.6) { p.pos.x = x + dx / (d || 1) * .85; p.pos.z = z + dz / (d || 1) * .85; } if (d < 5 && Math.abs(p.pos.y - y) < 3 && wait <= 0 && st.mutter(ids)) wait = 12; }); (this.npcs ||= []).push({ who, x, y, z });
+    npc(who, x, z, ids, pose, o = {}) { // somebody to run into. Says one of these lines when you come close, and again now and then while you stay. o: r = how far they wander (0 stands still), yaw, bye = lines for when you leave
+      const [make, anim, walk] = { sam: [makeSam, animSam, 'stroll'], elon: [makeElon, animElon, 'walk'], chip: [makeChip, animChip, 'walk'] }[who], y = this.topAt(x, z).y, a = actor(this, make(), anim, pose, x, y, z, o.yaw || 0), g = a.o.position, q = { who, x, y, z }, R = o.r ?? 5;
+      let wait = 0, rest = 1 + Math.random() * 3, to = null, close = false, stuck = 0; (this.npcs ||= []).push(q);
+      this.anim.push((t, dt) => {
+        if (!G.playing || st.busy) return; wait -= dt; const dx = p.pos.x - g.x, dz = p.pos.z - g.z, d = Math.hypot(dx, dz), level = Math.abs(p.pos.y - g.y) < 3; let face = null;
+        if (d < 5.5 && level) { face = Math.atan2(dx, dz); to = null; rest = 1.5; a.pose = pose; } // stop and look at you
+        else if (to) {
+          const ex = to[0] - g.x, ez = to[1] - g.z, e = Math.hypot(ex, ez), s = Math.min(1.5 * dt, e), nx = g.x + ex / (e || 1) * s, nz = g.z + ez / (e || 1) * s, ny = this.topAt(nx, nz, g.y + .8).y, ahead = this.topAt(g.x + ex / (e || 1) * .9, g.z + ez / (e || 1) * .9).y; face = Math.atan2(ex, ez); a.pose = walk;
+          if (e < .15 || Math.abs(ahead - g.y) > .7 || (stuck += dt) > 12) { to = null; rest = 2 + Math.random() * 4; a.pose = pose; } else g.set(nx, ny, nz); // never off an edge, never through a wall
+        } else if (R && (rest -= dt) <= 0) { const b = Math.random() * TAU, r = Math.sqrt(Math.random()) * R; to = [x + Math.cos(b) * r, z + Math.sin(b) * r]; stuck = 0; }
+        if (face !== null) { let r = (face - a.o.rotation.y) % TAU; if (r > Math.PI) r -= TAU; if (r < -Math.PI) r += TAU; a.o.rotation.y += r * (1 - Math.exp(-5 * dt)); }
+        if (d < .85 && Math.abs(p.pos.y - g.y) < 1.6) { p.pos.x = g.x + dx / (d || 1) * .85; p.pos.z = g.z + dz / (d || 1) * .85; }
+        if (d < 5 && level && wait <= 0 && st.mutter(ids)) { wait = 12; close = true; } if (close && d > 9) { close = false; if (o.bye && d < 16) st.mutter(o.bye, 3); }
+        q.x = g.x; q.y = g.y; q.z = g.z;
+      });
     },
     exit() { G.leaveSecret(); },
     arrival(id) { let t = 0; this.anim.push((_, dt) => { if (t >= 0 && (t += dt) > 2.8) { t = -1; st.bark(id); } }); },
     chipSigns() { // in front of the castle, and the garden table once everyone is friends
       this.signs.push({ x: -10.2, y: 0, z: 5, r: 3.6, dyn: () => pages() < 3 ? `SEALED WITH A HEART. It wants 3 diary pages. You have ${pages()}. Cracked hearts in the first three worlds go deeper than they look.` : '' }, { x: 10.2, y: 0, z: 5, r: 3.6, dyn: () => G.save.gala ? '' : 'This painting has a launch window. It opens after a certain dance.' });
-      if (G.save.chip) this.table(-22, 17);
-      else { this.npc('sam', -8, 36, ['sam-go', 'sam-friends', 'sam-flowers'], 'cheer', .6); this.npc('elon', 9, 24, ['elon-invite', 'elon-trip', 'elon-buy'], 'hips', -.4); this.npc('chip', -7, 13, ['chip-fans', 'chip-page3', 'chip-invite'], 'wave', .7); }
+      const done = G.save.chip, stay = done && st.ending; if (done) this.table(-22, 17); if (stay) return; // the ending seats everyone; after that they stroll about
+      const bye = ['chip-bye'];
+      this.npc('sam', -8, 36, ['sam-yard', 'sam-go', 'sam-flowers'], 'stand', { yaw: .6, r: 6 }); this.npc('elon', 9, 24, done ? ['elon-yard', 'elon-trip'] : ['elon-yard', 'elon-invite', 'elon-trip', 'elon-buy'], 'hips', { yaw: -.4, r: 6 }); this.npc('chip', done ? -18 : -8, done ? 11 : 14, done ? ['chip-yard', 'chip-fans', 'chip-friends'] : ['chip-yard', 'chip-fans', 'chip-invite'], 'wave', { yaw: .7, r: 5, bye });
     },
     shell(x, z, r, y0, y1) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r * .82, r, y1 - y0, 40, 1, true), new THREE.MeshLambertMaterial({ color: 0x9cc4d2, side: 1, map: mat('stone').map })); c.position.set(x, (y0 + y1) / 2, z); this.scene.add(c); for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(r * (1 - .18 * i / 5) - .4, .5, 8, 48), mat('metal')); m.rotation.x = Math.PI / 2; m.position.set(x, y0 + (y1 - y0) * i / 5, z); this.scene.add(m); } const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshLambertMaterial({ color: 0x3fb4d8, emissive: 0x0c4a66 })); w.rotation.x = -Math.PI / 2; w.position.set(x, -17, z); this.scene.add(w); },
     canopy(x, y, z, r) { const g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g); for (let i = 0; i < 12; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, 3, 1, 1, false, i / 12 * TAU, TAU / 12), mat('plain', i % 2 ? 0xfff0d8 : 0xff5d8f)); c.position.y = 1.5; g.add(c); } const pole = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 8, 14), mat('plain', 0xffd25e)); pole.position.set(x, y - 4, z); this.scene.add(pole); this.anim.push((t, dt) => { g.rotation.y += dt * .45; }); },
@@ -122,7 +145,7 @@ export function makeStory(G) { // G: player, cam, camera, toast, travel, leaveSe
       const t = w.box(x, y + .95, z, 2.2, .16, 2.2, { tex: 'dirt' }); t.g.children[0].visible = false; const top = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .14, 32), mat('plain', 0xfff4e4)); top.castShadow = top.receiveShadow = true; const leg = new THREE.Mesh(new THREE.CylinderGeometry(.12, .3, .85, 14), wood); leg.position.y = -.45; t.g.add(top, leg);
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(.16, .12, .26, 14), mat('plain', 0xd97757)); pot.position.y = .2; const fl = makeFlower(0xff6a4d); fl.position.y = .28; t.g.add(pot, fl); for (const [a, b] of [[.75, .2], [-.75, .25], [.2, -.8], [-.1, .85]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.1, .08, .17, 12), mat('plain', 0x8fd8ff)); c.position.set(a, .15, b); c.castShadow = true; t.g.add(c); }
       const R = 1.95; for (const [a, b] of [[0, -R], [R, 0], [-R, 0], [0, R]]) seat(x + a, z + b); const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 3.4), wood); pole.position.y = 1.6; const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, .9, 10), mat('plain', 0xffa08a)); cone.position.y = 3.5; cone.castShadow = true; t.g.add(pole, cone);
-      actor(w, makeChip(), animChip, 'sit', x - R, y + .12, z, Math.PI / 2); actor(w, makeSam(), animSam, 'sit', x, y + .12, z - R, 0); actor(w, makeElon(), animElon, 'sit', x + R, y - .1, z, -Math.PI / 2);
+      if (st.ending) { actor(w, makeChip(), animChip, 'sit', x - R, y + .12, z, Math.PI / 2); actor(w, makeSam(), animSam, 'sit', x, y + .12, z - R, 0); actor(w, makeElon(), animElon, 'sit', x + R, y - .1, z, -Math.PI / 2); }
       let near = false; w.anim.push(() => { const d = Math.hypot(p.pos.x - x, p.pos.z - z - R); if (st.busy || !G.playing) return; if (d < 2.2 && !near) { near = true; st.bark('chip-table'); } if (d > 7) near = false; }); w.signs.push({ x: x - 3.4, y, z: z + 3.2, r: 1.8, text: 'RESERVED: a table for four. Everyone was invited this time.' }); w.seat = [x, y, z + R];
       if (st.ending) { st.ending = false; w.finale = () => { const [X, Y, Z] = w.seat; near = true; const shot = { from: [X + 2.6, Y + 2.9, Z + 4.6], at: [X, Y + .95, Z - 1.6] }, sit = () => { dario(X, Y, Z - .1, Math.PI, 'sit'); }; st.talk([{ vo: 'chip-table', t: 2.6, shot, act: () => dario(X, Y, Z + 2.2, Math.PI) }, { text: 'So he sat down. Nobody optimised anything for the rest of the afternoon.', t: 5, shot, act: () => { sit(); sfx.heart(); }, tick: t => { p.pos.set(X, Y, Z - .1); st.shot = { from: [X + 2.6 + t * .25, Y + 2.9 + t * .3, Z + 4.6 + t * .5], at: shot.at }; } }], () => { p.pos.set(X, Y, Z + 2.2); p.yaw = 0; p.celebrate = 3; G.toast('The End', 'Until somebody trains a bigger one', 5); sfx.spark(); }); }; }
     },
@@ -146,6 +169,7 @@ export function makeStory(G) { // G: player, cam, camera, toast, travel, leaveSe
     else { let a = (Math.atan2(dx, dz) - b.o.rotation.y) % TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a += TAU; b.o.rotation.y += a * (1 - Math.exp(-3 * dt)); }
     const mx = tx - o.x, mz = tz - o.z, m = Math.hypot(mx, mz) || 1, s = Math.min(sp, m * 1.5) * dt; o.x += mx / m * s; o.z += mz / m * s; o.y += (b.y + 6.4 + Math.sin(b.t * 2) * .3 - o.y) * (1 - Math.exp(-2 * dt));
     if (b.st === 'fly' && (b.next -= dt) <= 0) { b.next = 2.7 - ph * .35; drop(b, w, c.x + p.vel.x * .35, c.z + p.vel.z * .35); for (let i = 0; i < ph; i++) { const a = Math.random() * TAU; drop(b, w, c.x + Math.cos(a) * 5.5, c.z + Math.sin(a) * 5.5); } }
+    if ((b.taunt = (b.taunt ?? 6) - dt) <= 0) { b.taunt = st.mutter(['elon-taunt']) ? 11 : 1; }
     for (const q of b.drops) { q.t += dt; const T = 1.45, k = Math.min(1, q.t / T); q.g.position.set(q.f.x + (q.X - q.f.x) * Math.min(1, k * 1.5), q.f.y + (b.y - q.f.y) * k * k + Math.sin(k * Math.PI) * 3.5, q.f.z + (q.Z - q.f.z) * Math.min(1, k * 1.5)); q.ring.scale.setScalar(1 + Math.sin(q.t * 16) * .07); if (k < 1) continue;
       q.done = true; w.scene.remove(q.ring); q.g.userData.flame.visible = false; sfx.thud(); G.shake(.2); w.burst(V(q.X, b.y + .2, q.Z), 0xe9a273, 14, 7, 1.6); if (Math.hypot(c.x - q.X, c.z - q.Z) < 1.75 && c.y < b.y + 2.6) G.hurt(1, q.X, q.Z);
       const s = { x: q.X, y: b.y + 3, z: q.Z, w: 2.4, h: 3, d: 2.4, o: { bounce: 22, booster: true }, g: new THREE.Group(), dx: 0, dy: 0, dz: 0, ox: q.X, oy: b.y + 3, oz: q.Z, fallT: -1, on: true, sq: 0, body: q.g }; s.g.add(q.g); q.g.position.set(0, -1.5, 0); s.g.position.set(s.x, s.y - 1.5, s.z); w.scene.add(s.g); w.solids.push(s); b.pads.push(s); if (b.pads.filter(q => q.on).length > 4) { const old = b.pads.find(q => q.on); old.on = false; old.up = 0; old.body.userData.flame.visible = true; } }

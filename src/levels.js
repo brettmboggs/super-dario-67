@@ -60,6 +60,7 @@ export const LEVELS = {
       L.sign(-7, 29, 'HYPE ZONE.  If his head starts inflating, step aside. Bop him once he runs out of breath.');
       L.sign(-34, 28, 'You are in a LOCAL MINIMUM. Cozy, right? That\'s how it gets you.  The heart sounds hollow. A GROUND POUND might crack it.');
       L.sign(-16, 8, 'LEARNING RATE: TOO HIGH.  Step on pad for details.');
+      L.npc('chip', -7, 42, ['chip-yard', 'chip-fans'], 'wave', { yaw: 1, r: 3, bye: ['chip-bye'] });
       L.hatch(-34, 22, 'minimum');
       L.portal(0, 52);
     },
@@ -84,6 +85,7 @@ export const LEVELS = {
       L.spinner(0, 6, -55, 5.5, 1.5); L.spinner(0, 13, -75, 6, -1.8);
       L.bug(3, -33, 3); L.bug(-3, -75, 3);
       for (const [x, z, h] of [[-26, -8, 22], [26, -10, 26], [-24, -60, 30], [25, -62, 24], [-20, -90, 34], [20, -94, 30], [-40, -80, 40], [42, -46, 36], [-46, -30, 30], [0, -122, 44]]) L.box(x, h, z, 8, h + 4, 8, { tex: 'rack' });
+      L.npc('chip', 4, 3.4, ['chip-yard', 'chip-fans'], 'wave', { r: 1.2, yaw: 2.6 });
       L.sign(4, -2, 'THE GPU FOUNDRY.  Floor temperature: yes.');
       L.sign(-5, -29, 'Cooling fans ahead. Jump the blades. OSHA has been notified.');
       L.sign(5, -70, 'A whole country of geniuses lives in this datacenter. Not one of them built a handrail.');
@@ -111,6 +113,7 @@ export const LEVELS = {
       for (const y of [3, 5, 7]) { L.token(0, y, -10); L.token(14, y + 10, -50); }
       L.spinner(4, 17, -50, 4.2, 1.5); L.ghost(23, 9, -19); L.ghost(23, 12, -50); L.ghost(0, 8, -19);
       for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 45 + (i * 37 % 50); L.puff(Math.cos(a) * r, -14 + (i * 13 % 42), -25 + Math.sin(a) * r, 3 + i % 4); }
+      L.npc('elon', 4, 3.4, ['elon-yard-2', 'elon-yard-3', 'elon-yard-5', 'elon-trip'], 'hips', { r: 1.2, yaw: 2.6 });
       L.sign(4, -3, 'CLOUD COMPUTE.  It\'s just someone else\'s sky.  Bounce on the striped pad to go up.');
       L.sign(26.5, -22, 'PREEMPTIBLE INSTANCES AHEAD.  They will be reclaimed shortly after you stand on them.');
       L.sign(20, -47, 'The white ghosts are HALLUCINATIONS. They look very confident. Jump on them anyway.');
@@ -142,6 +145,7 @@ export const LEVELS = {
       L.curve([[-34, -2, 6], [-34, 1, -12], [-34, 14, -36], [-34, 25, -52], [-34, 12, -66], [-34, -2, -80], [-34, 0, -98], [-34, 6, -122], [-34, 9, -147], [-34, 9.5, -170]]);
       L.mood(z => smooth(-64, -72, z) * smooth(-112, -94, z));
       for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 50 + (i * 37 % 46); L.puff(Math.cos(a) * r, -18 + (i * 13 % 40), -75 + Math.sin(a) * r * 1.6, 3 + i % 4); }
+      L.npc('elon', 4, 3.4, ['elon-yard-2', 'elon-yard-4', 'elon-yard-5', 'elon-buy'], 'hips', { r: 1.2, yaw: 2.6 });
       L.sign(4, -3, 'THE HYPE CYCLE.  Bubbles rise while you stand on them. They pop when they get carried away. Jump off before that, or enjoy the bounce.');
       L.sign(3, -23, 'You have raised a Series A! Nobody has asked what it does yet.');
       L.sign(7, -45, 'PEAK OF INFLATED EXPECTATIONS.  Lovely view. The only way forward is off the edge. Don\'t worry, the ground is very disappointing.');

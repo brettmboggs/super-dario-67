@@ -8,18 +8,18 @@ export function initAudio() {
   musicGain = ac.createGain(); musicGain.gain.value = .3; musicGain.connect(master);
   noiseBuf = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  for (const [id, b64] of Object.entries(clips)) ac.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer).then(b => { (voice[id.replace(/-\d+$/, '')] ||= []).push(b); if (waiting && id.startsWith(waiting + '-')) { const w = waiting; waiting = null; say(w); } });
+  for (const [id, b64] of Object.entries(clips)) ac.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer).then(b => { (voice[id.replace(/-\d+$/, '')] ||= []).push(b); voice[id] = [b]; /* a full name plays that exact clip */ if (waiting && id.startsWith(waiting + '-')) { const w = waiting; waiting = null; say(w); } });
   timer = setInterval(tick, 40); nextT = ac.currentTime + .1;
 }
 // Dario's lines. say('jump') plays a random vo/jump-N.mp3. Lines with no recording stay silent.
-const voice = {}, lastSaid = {}, PRIORITY = { jump: 0, big: 1, hurt: 2, fall: 3, lava: 3, spark: 4, boss: 4, sixseven: 5, out: 5, greet: 5 };
-export const said = [];
+const voice = {}, lastSaid = {}, PRIORITY = { jump: 0, big: 1, hurt: 2, fall: 3, lava: 3, spark: 4, boss: 4, sixseven: 5, out: 5, greet: 5 }, mood = /^dario-(find|win|idle|rail)-/; // Dario thinking aloud never talks over anybody
+export const said = [], talking = () => !!speaking;
 let waiting = null, speaking = null;
 export function say(group, chance = 1) {
   if (!ac || Math.random() > chance) return; const list = voice[group];
   if (!list) { if (group === 'greet') waiting = group; return; }
   if (soundBlocked() && group !== 'greet') return;
-  const p = PRIORITY[group] ?? 6; // story lines beat everything, including each other
+  const p = mood.test(group) ? -1 : PRIORITY[group] ?? 6; // story lines beat everything, including each other
   if (speaking) { if (p < 6 && speaking.p >= p) return; hush(); } // important lines cut in, others wait
   let i = Math.random() * list.length | 0; if (i === lastSaid[group]) i = (i + 1) % list.length; lastSaid[group] = i; // no immediate repeats
   const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 1.5; s.buffer = list[i]; s.connect(g).connect(master); s.onended = () => { speaking = null; }; s.start();

@@ -296,8 +296,8 @@ function getSpark(id, name) {
   if (id === 'tokens') { toast('6... 7!', name + (fresh ? ' ✹ Spark get!' : '')); sfx.sixseven(); say('sixseven'); } else { toast('Spark get!', name); say('spark'); }
   if (fresh && sparkCount() === 6) setTimeout(() => world.id !== 'boss' && toast('6 Sparks!', 'The big door in the castle is open'), 3200);
 }
-function hurt(n, fromX, fromZ, up = 8) {
-  if (player.inv > 0 || player.celebrate > 0 || transit || story.busy) return; player.hp -= n; player.inv = 1.6; sfx.hurt(); say('hurt'); const dx = player.pos.x - fromX, dz = player.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
+function hurt(n, fromX, fromZ, up = 8, sam = false) { // sam: he has something to say about it
+  if (player.inv > 0 || player.celebrate > 0 || transit || story.busy) return; player.hp -= n; player.inv = 1.6; sfx.hurt(); if (!(sam && player.hp > 0 && story.mutter(['sam-gotyou'], 3))) say('hurt'); const dx = player.pos.x - fromX, dz = player.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   player.vel.set(dx / d * 8, up, dz / d * 8); player.stun = .3; player.mode = 'air'; player.grounded = false; hud(); if (player.hp <= 0) die();
 }
 function die() { if (transit) return; transit = 1; sfx.fall(); say('out'); toast('Context window exceeded', 'Starting a fresh one', 1.8); $('fade').style.opacity = 1; setTimeout(() => { transit = 0; if (world.id === 'boss') load('boss'); else { player.hp = 6; player.pos.set(...(world.check || world.def.spawn)); resetBig(); if (world.rk && world.rk.st !== 'won') world.rk.reset(); player.vel.set(0, 0, 0); player.safe.copy(player.pos); cam.yaw = world.def.yaw; player.yaw = Math.PI; player.inv = 1; hud(); } $('fade').style.opacity = 0; }, 900); }
@@ -373,16 +373,16 @@ function stepPlayer(dt) {
     if (!f.s || (!f.s.o.move && !f.s.o.fall && !f.s.o.bubble && Math.abs(p.pos.x - f.s.x) < f.s.w / 2 - .7 && Math.abs(p.pos.z - f.s.z) < f.s.d / 2 - .7)) p.safe.copy(p.pos);
   } else if (was) { p.grounded = false; p.ground = null; p.coyote = p.mode === 'ground' ? 0 : 9; p.mode = 'air'; p.airT = 0; p.crouch = false; }
   if (world.lavaY !== undefined && p.pos.y < world.lavaY + .1 && !transit) { p.pos.y = world.lavaY + .1; if (p.inv <= 0) { const sx = p.safe.x - p.pos.x, sz = p.safe.z - p.pos.z; hurt(1, p.pos.x, p.pos.z); world.burst(p.pos, 0xff7a2a, 16, 8); if (p.hp > 0) lavaHop(); } else { v.y = 17; } }
-  if (p.pos.y < world.def.killY && !transit && !story.busy) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); say('fall'); respawnSafe(); } }
+  if (p.pos.y < world.def.killY && !transit && !story.busy) { p.hp--; hud(); if (p.hp <= 0) die(); else { sfx.fall(); if (!(world.id === 'mars' && story.mutter(['elon-fallen'], 15))) say('fall'); respawnSafe(); } }
 }
 function lavaHop() { say('lava'); respawnSafe(); }
 function respawnSafe() { const p = player; if (world.rk?.st === 'fly' || world.rk?.st === 'spin') p.safe.set(world.rk.x, world.rk.y, world.rk.z); /* not back at the edge he just fell off */ $('fade').style.transition = 'none'; $('fade').style.opacity = 1; requestAnimationFrame(() => { $('fade').style.transition = ''; $('fade').style.opacity = 0; }); p.pos.copy(p.safe); p.pos.y += .3; p.vel.set(0, 0, 0); p.inv = 1.4; p.mode = 'air'; p.stun = .25; p.grounded = false; p.ground = null; }
 let shake = 0;
 function stepSam(m, dx, dz, d, dt) { // stroll, then hype up (the warning), dash in a straight line, and run out of breath
   const g = m.g.position, go = st => { m.st = st; m.stT = 0; }; m.st ??= 'stroll'; m.stT = (m.stT ?? 0) + dt; let sp = 0;
-  if (m.st === 'stroll') { sp = 1.2; m.a += Math.sin(m.t * .7) * dt; if (m.stT > .6 && d < 9 && Math.abs(player.pos.y - g.y) < 3 && Math.hypot(player.pos.x - m.hx, player.pos.z - m.hz) < m.r + 3) { go('hype'); sfx.boing(); story.mutter(['sam-friends', 'sam-flowers', 'sam-go']); } }
+  if (m.st === 'stroll') { sp = 1.2; m.a += Math.sin(m.t * .7) * dt; if (m.stT > .6 && d < 9 && Math.abs(player.pos.y - g.y) < 3 && Math.hypot(player.pos.x - m.hx, player.pos.z - m.hz) < m.r + 3) { go('hype'); sfx.boing(); if (Math.random() < .6) story.mutter(['sam-spot', 'sam-charge'], 3); } }
   else if (m.st === 'hype') { if (m.stT < .7) m.a += clamp(angDiff(m.a, Math.atan2(dx, dz)), -7 * dt, 7 * dt); if (m.stT > .95) { go('dash'); sfx.long(); } } // aim locks just before he goes
-  else if (m.st === 'dash') { sp = 11; if (m.stT > .75) go('puffed'); }
+  else if (m.st === 'dash') { sp = 11; if (m.stT > .75) { go('puffed'); if (d < 14) story.mutter(['sam-tired'], 4); } }
   else if (m.stT > 2) go('stroll');
   const nx = g.x + Math.sin(m.a) * sp * dt, nz = g.z + Math.cos(m.a) * sp * dt, hd = Math.hypot(nx - m.hx, nz - m.hz), out = hd > m.r, k = out ? m.r / hd : 1;
   g.x = m.hx + (nx - m.hx) * k; g.z = m.hz + (nz - m.hz) * k; if (out) { if (m.st === 'dash') go('puffed'); else m.a += 2.5 * dt; }
@@ -404,9 +404,9 @@ function stepThings(dt) {
     g.x = nx; g.z = nz; m.g.rotation.y = m.a; g.y = m.type === 'ghost' ? m.hy + .3 + Math.sin(m.t * 2) * .3 : world.topAt(nx, nz, g.y + 1).y + Math.abs(Math.sin(m.t * 9)) * .08;
     }
     const dy = c.y - g.y; const hitting = (p.punchT > 0 || p.mode === 'dive') && d < 2 && Math.abs(dy) < 1.5 && Math.abs(angDiff(p.yaw, Math.atan2(-dx, -dz))) < 1.1;
-    const pop = () => { m.dead = .35; sfx.stomp(); if (sam) { story.mutter(['sam-truce'], 0); world.burst(V(g.x, g.y + .6, g.z), 0xfff6ea, 16, 5, 3.2); sfx.boing(); } else world.burst(g, 0xc79bff, 10, 5); };
+    const pop = () => { m.dead = .35; sfx.stomp(); if (sam) { story.mutter(['sam-bopped'], 0); world.burst(V(g.x, g.y + .6, g.z), 0xfff6ea, 16, 5, 3.2); sfx.boing(); } else { world.burst(g, 0xc79bff, 10, 5); if (Math.random() < .25) story.mutter(['dario-win'], 25); } };
     if (hitting) { pop(); if (WORLDS[world.id]) addToken(2); continue; }
-    if (stompable(dx, dy, dz, .65, sam ? 1.5 : 1.1)) { pop(); p.vel.y = input.jump ? 15 : 10; p.mode = 'jump'; p.airT = 0; if (WORLDS[world.id]) addToken(2); } else if (d < .65 + RAD - .1 && dy > -1.4 && dy < .9) hurt(1, g.x, g.z);
+    if (stompable(dx, dy, dz, .65, sam ? 1.5 : 1.1)) { pop(); p.vel.y = input.jump ? 15 : 10; p.mode = 'jump'; p.airT = 0; if (WORLDS[world.id]) addToken(2); } else if (d < .65 + RAD - .1 && dy > -1.4 && dy < .9) hurt(1, g.x, g.z, 8, sam);
   }
   world.mobs = world.mobs.filter(m => !m.gone);
   for (const f of world.fx) { f.t -= dt; f.v.y -= 14 * dt; f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(Math.max(.01, f.t * .24 * f.size)); if (f.t <= 0) world.scene.remove(f.o); } world.fx = world.fx.filter(f => f.t > 0);
@@ -437,11 +437,11 @@ function stepBig(dt) {
   const b = world.big, g = b.g.position, p = player, c = p.pos, ph = 3 - b.hp, dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz), go = st => { b.st = st; b.t = 0; }, R = 13; b.t += dt;
   if (b.st === 'bye') return stepBye(b, dt);
   let want = 1.25, look = 'stroll';
-  if (b.st === 'idle') { b.a = Math.sin(b.t * .6) * .5; if (Math.abs(c.x) < 16 && c.z < -137 && Math.abs(c.y - b.y) < 2) { b.left = 1; go('hype'); hud(); sfx.inflate(); toast('Sam, at Scale', 'He gets bigger. Wait for him to run out of air.', 2.4); story.mutter(['sam-friends'], 0); } }
+  if (b.st === 'idle') { b.a = Math.sin(b.t * .6) * .5; if (Math.abs(c.x) < 16 && c.z < -137 && Math.abs(c.y - b.y) < 2) { b.left = 1; go('hype'); hud(); sfx.inflate(); toast('Sam, at Scale', 'He gets bigger. Wait for him to run out of air.', 2.4); story.mutter(['sam-spot'], 0); } }
   else if (b.st === 'hype') { look = 'hype'; want = 2.2 + ph * .6; const T = b.chain ? .6 : 1.25 - ph * .12; if (b.t < T - .2) b.a += clamp(angDiff(b.a, Math.atan2(dx, dz)), -6 * dt, 6 * dt); if (b.t > T) { go('dash'); sfx.long(); } }
   else if (b.st === 'dash') {
     look = 'dash'; want = 2.2 + ph * .6; const sp = 13 + ph * 2; let x = g.x + Math.sin(b.a) * sp * dt, z = g.z + Math.cos(b.a) * sp * dt; const ex = clamp(x - b.x, -R, R), ez = clamp(z + 147, -R, R), wall = ex !== x - b.x || ez !== z + 147; g.x = b.x + ex; g.z = ez - 147;
-    if (wall || b.t > 1.3) { shake = .2; sfx.land(); world.burst(g, 0xfff6ea, 10, 6, 2); if (--b.left > 0) { b.chain = true; go('hype'); sfx.inflate(); } else { b.chain = false; go('puffed'); sfx.deflate(); } }
+    if (wall || b.t > 1.3) { shake = .2; sfx.land(); world.burst(g, 0xfff6ea, 10, 6, 2); if (--b.left > 0) { b.chain = true; go('hype'); sfx.inflate(); } else { b.chain = false; go('puffed'); sfx.deflate(); story.mutter(['sam-tired'], 3); } }
   }
   else if (b.st === 'puffed') { look = 'puffed'; if (b.t > 3 - ph * .25) { b.left = 1 + ph; go('hype'); sfx.inflate(); } }
   b.size += (want - b.size) * (1 - Math.exp(-5 * dt)); b.g.scale.setScalar(b.size); b.g.rotation.y = b.a; animSam(b.g, look, b.t, dt);
@@ -451,13 +451,13 @@ function stepBig(dt) {
     p.vel.set(dx / (d || 1) * 7, 14, dz / (d || 1) * 7); p.mode = 'jump'; p.airT = 0;
     if (b.st !== 'puffed') { sfx.boing(); return; } // full of air: you just bounce off
     b.hp--; b.chain = false; p.inv = Math.max(p.inv, .8); sfx.bosshit(); shake = .35; world.burst(V(g.x, g.y + 1.5, g.z), 0xfff6ea, 22, 8, 3); hud();
-    if (b.hp <= 0) { go('bye'); b.from = g.clone(); sfx.deflate(); toast('Pffffffffft', '', 2); } else { b.left = 4 - b.hp; go('hype'); sfx.inflate(); toast(['', 'One more!', 'Again!'][b.hp], 'Now with even more scale', 1.4); }
-  } else if (d < r + RAD - .1 && dy < h * .6 && dy > -1) hurt(1, g.x, g.z);
+    if (b.hp <= 0) { go('bye'); b.from = g.clone(); sfx.deflate(); toast('Pffffffffft', '', 2); } else { b.left = 4 - b.hp; go('hype'); sfx.inflate(); toast(['', 'One more!', 'Again!'][b.hp], 'Now with even more scale', 1.4); story.mutter(['sam-bopped'], 0); }
+  } else if (d < r + RAD - .1 && dy < h * .6 && dy > -1) hurt(1, g.x, g.z, 8, true);
 }
 function stepBye(b, dt) { // flies around like a let-go balloon, lands pocket-sized, and is perfectly happy
   const g = b.g.position, T = 2.6, k = Math.min(1, b.t / T);
   if (k < 1) { const a = b.t * 9, r = Math.sin(k * Math.PI) * 8; g.set(b.from.x * (1 - k) + Math.cos(a) * r, b.y + Math.sin(k * Math.PI) * 7 + Math.sin(a * 1.7) * .8, (b.from.z + 149) * (1 - k) - 149 + Math.sin(a) * r); b.g.rotation.set(a * 1.3, a, a * .7); b.g.scale.setScalar(2.6 * (1 - k) + .45); animSam(b.g, 'dash', b.t, dt); if (Math.random() < dt * 22) world.burst(g, 0xfff6ea, 1, 2, 2); return; }
-  if (!b.done) { b.done = true; b.b0 = b.t; b.g.rotation.set(0, 0, 0); b.g.scale.setScalar(.45); sfx.pop(); world.burst(V(0, b.y, -149), 0xfff6ea, 14, 5, 2); b.prize = world.rail(0, b.y + 14, -145, false); toast('A prize approaches', '', 2); }
+  if (!b.done) { b.done = true; b.b0 = b.t; b.g.rotation.set(0, 0, 0); b.g.scale.setScalar(.45); sfx.pop(); world.burst(V(0, b.y, -149), 0xfff6ea, 14, 5, 2); b.prize = world.rail(0, b.y + 14, -145, false); toast('A prize approaches', '', 2); story.mutter(['dario-win'], 1); }
   const a = b.t * .5; g.set(Math.sin(a) * 3, b.y, -149 + Math.cos(a) * 1.5); b.g.rotation.y = Math.atan2(Math.cos(a) * 3, -Math.sin(a) * 1.5); animSam(b.g, 'stroll', b.t, dt); // tiny and harmless
   const z = b.prize; if (!z || !z.visible) return; z.position.y = Math.max(b.y + .5 + Math.sin(b.t * 2) * .12, b.y + 14 - (b.t - b.b0) * 6); z.rotation.y += dt * 1.5;
   if (z.position.distanceTo(player.pos) < 2.2) { z.visible = false; const fresh = !save.rail; save.rail = 1; persist(); player.celebrate = 4; player.vel.set(0, 0, 0); player.hp = 6; hud(); sfx.spark(); say('spark'); world.burst(z.position, 0xffd25e, 30, 9); toast('Handrail get!', fresh ? 'The only one in the entire game. It\'s waiting at the castle.' : 'You already had one. Now it\'s a collection.', 4); const w = world; setTimeout(() => { if (world === w) world.portal(0, -156); }, 1500); }
